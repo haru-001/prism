@@ -33,6 +33,8 @@ export const CLIP_MOOD: Record<ClipId, Mood> = {
 export const MOOD_CLIP: Partial<Record<Mood, ClipId>> = Object.fromEntries(Object.entries(CLIP_MOOD).map(([c, m]) => [m, c])) as Partial<Record<Mood, ClipId>>;
 
 /** public/img/rinne/clips/<outfit>/<clip>.webm 实际存在的文件。补拍一段就在这里加一项（scripts/rinne/make_clip.sh 会提示） */
+/** 视频文件名不带哈希、又被 immutable 缓存一年：换了视频内容必须改这个版本号，否则老用户一直播旧视频 */
+const CLIP_VERSION = "v26";
 const BASE: ClipId[] = ["idle-blink", "login-wave", "image-done", "guide-point", "think-loop", "error-sorry", "imaging-work"];
 export const CLIP_FILES: Record<OutfitId, ClipId[]> = {
   suit: [...BASE],
@@ -193,7 +195,7 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
         }, seconds * 1000);
       };
       img.onerror = () => setMode(null);
-      img.src = `/img/rinne/clips/${outfit}/${clip}.webp${run > 1 ? `?r=${run}` : ""}`;
+      img.src = `/img/rinne/clips/${outfit}/${clip}.webp?v=${CLIP_VERSION}${run > 1 ? `&r=${run}` : ""}`;
     };
     const io =
       typeof IntersectionObserver !== "undefined"
@@ -243,7 +245,7 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
       ref={ref}
       key={`${outfit}/${clip}`}
       className="rn-layer rn-clip"
-      data-src={`/img/rinne/clips/${outfit}/${clip}.webm`}
+      data-src={`/img/rinne/clips/${outfit}/${clip}.webm?v=${CLIP_VERSION}`}
       muted
       playsInline
       preload="auto"

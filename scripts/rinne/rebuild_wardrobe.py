@@ -28,7 +28,13 @@ def cutout(path):
     im = Image.open(path).convert("RGB")
     out = remove(im, session=_SESSION)
     alpha = np.asarray(out)[:, :, 3]
-    alpha = cv2.erode(alpha, np.ones((3, 3), np.uint8), iterations=1)  # 内缩去白边/描边
+    alpha = cv2.erode(alpha, np.ones((3, 3), np.uint8), iterations=2)  # 内缩去白边/描边（深色底验证过1px不够）
+    # 去色溢出：半透明边缘像素混了白底，深色背景上发亮，按 alpha 反解前景色
+    rgb = np.asarray(im).astype(np.float32)
+    a = alpha.astype(np.float32)[:, :, None] / 255.0
+    edge = (a > 0.02) & (a < 0.98) & ((rgb.max(2, keepdims=True) - rgb.min(2, keepdims=True)) > 18)  # 白纱/白衣边缘不反解，免得变灰黑
+    rgb = np.where(edge, np.clip((rgb - (1 - a) * 255.0) / np.maximum(a, 0.02), 0, 255), rgb)
+    im = Image.fromarray(rgb.astype(np.uint8), "RGB")
     rgba = np.dstack([np.asarray(im), alpha])
     ys, xs = np.where(alpha > 8)
     pad = round(0.008 * im.height)
@@ -91,7 +97,14 @@ def main():
             print(outfit, mood, f"{still.width}x{still.height} ar={ar:.3f} bx={bx:.3f}")
         thumb = []
         for i, (tw, th) in enumerate(((120, 160), (240, 320))):
-            im = stills["welcome"].copy(); im.thumbnail((tw, th), Image.LANCZOS)
+            # 按人物高度缩放（十套视觉大小一致）；太宽的（婚纱拖尾）以身体中心裁宽，不整图缩小
+            src = stills["welcome"]
+            max_w = round(src.height * tw / th)
+            if src.width > max_w:
+                cx = round(entry["welcome"]["bx"] * src.width)
+                x0 = min(max(0, cx - max_w // 2), src.width - max_w)
+                src = src.crop((x0, 0, x0 + max_w, src.height))
+            im = resized(src, th)
             canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
             canvas.alpha_composite(im, ((tw - im.width) // 2, th - im.height))
             thumb.append(save_hashed(canvas, os.path.join(ROOT, "public/img/rinne/wardrobe",
@@ -110,6 +123,20 @@ def main():
         # 保持原键序 welcome,thumb,guide,...
         assets["outfits"][outfit] = {k: entry[k] for k in
             ["welcome", "thumb", "guide", "thinking", "success", "error", "imaging", "waiting", "pages"]}
+    if not sys.argv[1:]:
+        # Lapis 是半身图：缩到头大小与全身缩略图一致（人物高约占画布一半），底部居中留白
+        lap = assets["outfits"]["lapis"]
+        src = Image.open(os.path.join(ROOT, "public/img/rinne/lapis",
+                                      f"waiting-2x.{lap['waiting']['f'][1]}.webp")).convert("RGBA")
+        thumb = []
+        for i, (tw, th) in enumerate(((120, 160), (240, 320))):
+            im = resized(src, round(th * 0.42))
+            canvas = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+            canvas.alpha_composite(im, ((tw - im.width) // 2, th - im.height))
+            thumb.append(save_hashed(canvas, os.path.join(ROOT, "public/img/rinne/wardrobe",
+                                     f"lapis{'' if i == 0 else '-2x'}"), "webp", 80))
+        lap["thumb"] = thumb + ["alpha"]
+        print("lapis thumb 已按头大小重做")
     json.dump(assets, open(assets_path, "w"), ensure_ascii=False, separators=(",", ":"))
     open(assets_path, "a").write("\n")
     print("rinne-assets.json 已更新")

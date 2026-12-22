@@ -56,3 +56,9 @@
 - 九套服装 × 七个状态共 63 张立绘全部重做：人物换成 Lapis 的脸，着装按用户逐套定稿的大胆尺度（职业装高开衩包臀裙、礼服深V露背高开衩、夏季短吊带热裤、居家缎面吊带蕾丝短裤、风衣敞开露腰短裤、旗袍挂脖露肩腰部镂空短款、婚纱抹胸束身前短后长、运动细肩带百褶网球裙、冬日露肩针织裙过膝靴）。
 - 素材由 scripts/rinne/rebuild_wardrobe.py 从 redesign/final/ 的白底图重建：rembg（u2net_human_seg）抠像、alpha 内缩 1px 去白边、无边框、裁到人物；430/860 WebP+AVIF、头像、缩略图、页首像（状态图半身裁）与 rinne-assets.json 同步更新，lapis 条目不动。九套 welcome 人物高度统一为 860 档 alpha 高 855–859px，头顶/脚底基线一致。
 - 视频动作幅度 +30%（make_motion_clip.py），时长不变（2.45–3.25s），63 段重生成，Safari 动图回退同步重生成。
+
+## v2_6 修复（用户实测反馈）
+- 衣柜缩略图按人物高度缩放，十套视觉大小一致；婚纱裁拖尾放大人物，Lapis 半身图按头大小缩放。
+- 职业装、冬日针织整套以 Lapis 原图重生成；礼服七状态统一深蓝黑；婚纱 welcome/thinking/success/waiting 重做（高跟、人物占满）；运动 guide/success、风衣 success/imaging、夏季/居家 imaging 重做去画架。
+- 去白边加强：alpha 内缩 2px + 边缘去色溢出（白纱不反解免变灰）。
+- 视频文件名无哈希且 immutable 缓存，新增 CLIP_VERSION 版本号参数，换视频必须改版本号，避免老用户播旧视频（预览敬礼灰裙即旧缓存）。
