@@ -387,7 +387,7 @@ export function SxBrowser({
       <div className="card p-6 text-center text-sm">
         <p className="text-bad">提示词库加载失败：{err}</p>
         <button className="btn-ghost btn-sm mt-3" onClick={() => window.location.reload()}>
-          <RefreshCw size={13} /> 重新加载
+          <RefreshCw size={14} /> 重新加载
         </button>
       </div>
     );
@@ -430,7 +430,7 @@ export function SxBrowser({
       {/* 搜索 + 排序 */}
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-2 focus-within:border-acc sm:max-w-md">
-          <Search size={15} className="shrink-0 text-muted" />
+          <Search size={16} className="shrink-0 text-muted" />
           <input
             ref={searchRef}
             className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted"
@@ -451,7 +451,7 @@ export function SxBrowser({
         </select>
         {sort === "rand" && (
           <button className="chip py-2" onClick={() => setSeed(Math.floor(Math.random() * 1e9))} title="再随机一次">
-            <Shuffle size={13} />
+            <Shuffle size={14} />
           </button>
         )}
         <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted">
@@ -490,7 +490,7 @@ export function SxBrowser({
       )}
       {idx && !!idx.hot.length && (
         <div className="scroll-thin -mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
-          <Flame size={13} className="shrink-0 text-warn" />
+          <Flame size={14} className="shrink-0 text-warn" />
           {idx.hot.map((t) => (
             <button key={t} className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${dq === t.toLowerCase() ? "bg-acc/15 text-acc-ink" : "text-muted hover:bg-hover hover:text-ink"}`} onClick={() => setQ(dq === t.toLowerCase() ? "" : t)}>
               #{t}

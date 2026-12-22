@@ -241,7 +241,7 @@ export interface Settings {
   defaultSystem: string;
   temperature: number;
   /** 棱音的服装（衣柜里九套之一） */
-  rinneOutfit?: "suit" | "gown" | "summer" | "home" | "trench" | "qipao" | "bridal" | "sport" | "winter";
+  rinneOutfit?: "suit" | "gown" | "summer" | "home" | "trench" | "qipao" | "bridal" | "sport" | "winter" | "lapis";
   /** 按时间、季节自动换装（衣柜里选的那套作为工作日白天的默认） */
   rinneAuto?: boolean;
   /** 换装动效：跟随系统 / 开 / 关 */
@@ -250,6 +250,10 @@ export interface Settings {
   rinneShow?: boolean;
   /** 棱音形象设置最后一次改动的时间（毫秒），和浏览器 cookie 里的比新旧 */
   rinneAt?: number;
+  /** 站点图标：内置预设 id，或 custom（用上传的） */
+  icon?: import("./icons").IconChoice;
+  /** 站点图标版本：预设就是预设 id，自定义是内容哈希；放进图标地址的 ?v= 里让浏览器换新 */
+  iconV?: string;
 }
 
 export interface Onboarding {

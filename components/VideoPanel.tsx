@@ -82,10 +82,10 @@ function ProviderCard({ p, cfg, onCfg }: { p: (typeof VIDEO_PROVIDERS)[number]; 
             {rec.hint}
           </code>
           <button className="btn-ghost btn-sm" onClick={test} disabled={!!busy} data-testid={`video-test-${p.id}`}>
-            {busy === "test" ? <Loader2 size={13} className="animate-spin" /> : <PlugZap size={13} />} 测试连接
+            {busy === "test" ? <Loader2 size={14} className="animate-spin" /> : <PlugZap size={14} />} 测试连接
           </button>
           <button className="btn-ghost btn-sm text-bad" onClick={del} disabled={!!busy}>
-            <Trash2 size={13} /> 删除
+            <Trash2 size={14} /> 删除
           </button>
         </div>
       ) : (
@@ -193,7 +193,7 @@ function SpacePicker({ mode, cfg, onCfg }: { mode: VideoMode; cfg: Cfg; onCfg: (
               <input className="input min-w-0 flex-1" placeholder="owner/name，比如 Lightricks/ltx-video-distilled" value={custom} onChange={(e) => setCustom(e.target.value)} data-testid={`video-custom-${mode}`} />
               <input className="input w-44" placeholder="工具名（可不填）" value={tool} onChange={(e) => setTool(e.target.value)} />
               <button className="btn-primary btn-sm shrink-0" disabled={!valid || busy || !cfg.keys.hf} onClick={verify} data-testid={`video-custom-check-${mode}`}>
-                {busy && <Loader2 size={13} className="animate-spin" />} 校验并使用
+                {busy && <Loader2 size={14} className="animate-spin" />} 校验并使用
               </button>
             </div>
             {custom && !isSpaceName(custom.trim()) && <p className="text-[11px] text-bad">格式应为 owner/name，只能有字母、数字和 . _ -</p>}

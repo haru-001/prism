@@ -58,21 +58,21 @@ export function Sidebar() {
 
   return (
     <>
-      {sidebarOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={close} />}
+      {sidebarOpen && <div className="fixed inset-0 z-30 bg-black/45 md:hidden" onClick={close} />}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-rule bg-side transition-transform md:static md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[min(272px,86vw)] flex-col border-r border-rule bg-side transition-transform duration-200 ease-out md:static md:w-[264px] md:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between px-4 pb-2 pt-4">
-          <Link href="/" onClick={close}>
+        <div className="flex items-center justify-between px-4 pb-1 pt-3.5">
+          <Link href="/" onClick={close} className="rounded-md">
             <Brand />
           </Link>
-          <button className="rounded-lg p-1 text-muted hover:bg-hover md:hidden" onClick={close} aria-label="收起">
+          <button className="rounded-md p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink md:hidden" onClick={close} aria-label="收起">
             <X size={18} />
           </button>
         </div>
-        <div className="space-y-2 px-3 pt-2">
+        <div className="space-y-2 px-3 pt-2.5">
           <button
             className="btn-primary w-full"
             onClick={() => {
@@ -82,8 +82,8 @@ export function Sidebar() {
           >
             <MessageSquarePlus size={16} /> 新对话
           </button>
-          <label className="flex items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5">
-            <Search size={14} className="text-muted" />
+          <label className="flex items-center gap-2 rounded-lg border border-rule bg-card px-2.5 py-1.5 transition-colors focus-within:border-acc focus-within:ring-3 focus-within:ring-acc/15 hover:border-rule-strong">
+            <Search size={14} className="shrink-0 text-muted" />
             <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索对话" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
@@ -92,13 +92,13 @@ export function Sidebar() {
             <ConvList q={q} pathname={pathname} onPick={close} onRemove={remove} />
           </Suspense>
         </nav>
-        <div className="space-y-0.5 border-t border-rule px-2 py-2">
+        <div className="space-y-px border-t border-rule px-2 py-2">
           {NAV.map((n) => {
             const Icon = n.icon;
             const on = pathname.startsWith(n.href);
             return (
               <Link key={n.href} href={n.href} onClick={close} className={`navitem ${on ? "navitem-on" : ""}`}>
-                <Icon size={16} className="text-muted" /> {n.label}
+                <Icon size={16} className={`shrink-0 ${on ? "text-ink" : "text-muted"}`} /> {n.label}
               </Link>
             );
           })}
@@ -115,7 +115,7 @@ function ListSkeleton() {
   return (
     <div className="space-y-1.5 px-2 pt-2" aria-hidden>
       {[70, 55, 80, 62, 48].map((w, i) => (
-        <div key={i} className="h-7 animate-pulse rounded-xl bg-hover" style={{ width: `${w}%` }} />
+        <div key={i} className="h-7 animate-pulse rounded-lg bg-hover" style={{ width: `${w}%` }} />
       ))}
     </div>
   );
@@ -170,12 +170,12 @@ function ConvListInner({ q, pathname, onPick, onRemove }: { q: string; pathname:
   return (
     <>
       {groups.map((g) => (
-        <div key={g.name} className="mb-2">
-          <div className="px-2 py-1.5 text-[11px] font-semibold text-muted">{g.name}</div>
+        <div key={g.name} className="mb-1.5">
+          <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-muted">{g.name}</div>
           {g.items.map((c) => {
             const on = pathname === `/c/${c.id}`;
             return (
-              <div key={c.id} className={`group flex items-center rounded-xl ${on ? "bg-card shadow-sm ring-1 ring-rule" : "hover:bg-hover"}`}>
+              <div key={c.id} className={`group flex items-center rounded-lg transition-colors ${on ? "bg-hover" : "hover:bg-hover"}`}>
                 <Link
                   href={`/c/${c.id}`}
                   prefetch={false}
@@ -183,13 +183,13 @@ function ConvListInner({ q, pathname, onPick, onRemove }: { q: string; pathname:
                   onPointerEnter={() => warm(c.id)}
                   onPointerDown={() => warm(c.id)}
                   onFocus={() => warm(c.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-sm"
+                  className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-[7px] text-sm ${on ? "font-medium text-ink" : "text-ink/85"}`}
                 >
                   <span className="truncate">{c.title}</span>
                   {c.hasImage && <span className="tag-image shrink-0">图</span>}
                 </Link>
                 <button
-                  className="mr-1 hidden rounded-lg p-1 text-muted hover:text-bad group-hover:block"
+                  className="mr-1 rounded-md p-1 text-muted opacity-0 transition-opacity hover:text-bad focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-60"
                   onClick={() => onRemove(c.id)}
                   aria-label="删除对话"
                 >

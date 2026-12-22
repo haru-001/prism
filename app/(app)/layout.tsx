@@ -14,6 +14,7 @@ import { refreshDbSnapshotLater } from "@/lib/server/dbstats";
 import { cookies } from "next/headers";
 import { RINNE_COOKIE, parsePrefs } from "@/lib/rinne";
 import { RinneAppRoot } from "@/components/rinne/RinneRoot";
+import { SiteIconSync } from "@/components/SiteIcon";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
       </div>
       <Toaster />
+      <SiteIconSync />
       </RinneAppRoot>
     </AppProvider>
   );

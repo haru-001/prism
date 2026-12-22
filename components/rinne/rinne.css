@@ -124,7 +124,8 @@
   width: calc(var(--H) * var(--bw, 0.8));
   overflow: hidden;
   border-radius: 16px;
-  background: radial-gradient(80% 70% at 50% 38%, rgb(var(--brand-rgb, 124 92 255) / 0.16), rgb(var(--brand-rgb, 124 92 255) / 0.04) 70%, transparent);
+  /* 光晕用 closest-side：在容器四边之内就完全淡到透明，换到中性底色的卡片上也不会露出方框 */
+  background: radial-gradient(closest-side at 50% 45%, rgb(var(--brand-rgb, 124 92 255) / 0.14), rgb(var(--brand-rgb, 124 92 255) / 0.05) 60%, transparent 100%);
   /* 下沿渐隐：腰以下自然消失在界面里，不是一刀切 */
   -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 68%, transparent 100%);
@@ -201,7 +202,7 @@
 
 /* 思考时接在她平板上的进度条 */
 .rn-progress { position: relative; height: 6px; overflow: hidden; border-radius: 999px; background: rgb(124 92 255 / 0.15); }
-.rn-progress > span { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: inherit; background: #7c5cff; animation: rn-prog 1.4s ease-in-out infinite; }
+.rn-progress > span { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: inherit; background: var(--acc, #4f55d6); animation: rn-prog 1.4s ease-in-out infinite; }
 @keyframes rn-prog { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 @media (prefers-reduced-motion: reduce) { .rn-progress > span { animation: none; width: 100%; opacity: 0.5; } }
 
@@ -216,10 +217,10 @@
 
 /* 头像、衣柜缩略图是透明图：垫一层品牌色渐变底，深色模式换成深色渐变，不再是灰色块 */
 .rn-avatar, .rn-thumb {
-  background: linear-gradient(160deg, #efeaff 0%, #e3f4f3 100%);
+  background: linear-gradient(160deg, #eeeef4 0%, #e6e9ee 100%);
 }
 .dark .rn-avatar, .dark .rn-thumb {
-  background: linear-gradient(160deg, #2b2645 0%, #1c2b33 100%);
+  background: linear-gradient(160deg, #26262e 0%, #1e2227 100%);
 }
 
 /* ===== 功能页页首：台词气泡在左，这一页专属的半身像在右 ===== */
@@ -280,7 +281,7 @@
 
 /* ── 第三轮：更深的融入 ── */
 /* 回复旁的状态小头像，压在模型头像右下角 */
-.rn-msg-badge { position: absolute; right: -7px; bottom: -7px; border-radius: 9999px; background: linear-gradient(135deg, #a78bfa, #f0abfc); padding: 1px; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.rn-msg-badge { position: absolute; right: -7px; bottom: -7px; border-radius: 9999px; background: var(--card, #fff); padding: 1px; box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
 .rn-msg-badge .rn-avatar { box-shadow: none; }
 
 /* 输入框探头提示：从输入框右上沿探出半身 */
@@ -294,7 +295,8 @@
 @keyframes rn-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* 侧边栏底部小立绘卡片 */
-.rn-side-card { position: relative; display: flex; align-items: flex-end; gap: 10px; margin: 6px 8px 8px; padding: 10px 10px 0 12px; border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, rgb(167 139 250 / .18), rgb(240 171 252 / .14)); border: 1px solid var(--rule, #e5e5ea); min-height: 92px; }
+.rn-side-card { position: relative; display: flex; align-items: flex-end; gap: 10px; margin: 6px 8px 8px; padding: 10px 10px 0 12px; border-radius: 12px; overflow: hidden; background: var(--card, #fff); border: 1px solid var(--rule, #e5e5ea); min-height: 92px; transition: border-color .15s; }
+.rn-side-card:hover { border-color: var(--rule-strong, #d4d4ce); }
 .rn-side-card .rn-side-info { flex: 1; min-width: 0; padding-bottom: 10px; font-size: 12px; line-height: 1.55; }
 .rn-side-card .rn-side-fig { flex: none; }
 
@@ -303,3 +305,21 @@
 .rn-fig.rn-clip-on .rn-clip { opacity: 1; }
 .rn-fig.rn-clip-on .rn-pic .rn-layer { opacity: 0 !important; transition: none !important; }
 .rn-fig.rn-clip-swap .rn-pic .rn-layer, .rn-fig.rn-clip-swap .rn-clip { transition: none !important; }
+
+/* Lapis 是半身构图、画布比棱音的全身立绘宽：舞台高度收一档，人物大小和占宽才和棱音接近 */
+.rn-scn[data-outfit="lapis"].rn-lg { --H: 350px; }
+.rn-scn[data-outfit="lapis"].rn-md { --H: 290px; }
+.rn-scn[data-outfit="lapis"].rn-sm { --H: 250px; }
+.rn-fig[data-outfit="lapis"].rn-wd-preview { --H: 250px; }
+.rn-ph[data-outfit="lapis"] { --H: 160px; }
+@media (max-width: 560px) {
+  .rn-scn[data-outfit="lapis"].rn-lg { --H: 240px; }
+  .rn-scn[data-outfit="lapis"].rn-md { --H: 220px; }
+  .rn-scn[data-outfit="lapis"].rn-sm { --H: 200px; }
+  .rn-fig[data-outfit="lapis"].rn-wd-preview { --H: 210px; }
+  .rn-ph[data-outfit="lapis"] { --H: 128px; }
+}
+@media (min-width: 1280px) and (min-height: 820px) {
+  .rn-scn[data-outfit="lapis"].rn-lg { --H: 400px; }
+  .rn-scn[data-outfit="lapis"].rn-md { --H: 330px; }
+}

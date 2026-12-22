@@ -120,10 +120,10 @@ export function PromptLibrary({ manifest }: { manifest: LibManifest }) {
         right={
           <div className="flex items-center gap-1.5">
             <Link href="/draw" className="btn-primary btn-sm hidden sm:inline-flex">
-              <Palette size={13} /> 去画图
+              <Palette size={14} /> 去画图
             </Link>
             <button className="btn-ghost btn-sm" onClick={() => setShowSync(true)} title="数据更新">
-              <CloudDownload size={13} /> <span className="hidden sm:inline">数据更新</span>
+              <CloudDownload size={14} /> <span className="hidden sm:inline">数据更新</span>
             </button>
             <button className="rounded-lg p-1.5 text-muted hover:bg-hover" onClick={() => setShowSettings(true)} aria-label="显示设置" title="显示设置">
               <Settings2 size={18} />

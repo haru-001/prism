@@ -11,6 +11,12 @@ export const metadata: Metadata = {
   title: "Prism · 棱音的 AI 工作台",
   description: "个人用的大模型聚合网关：对话、生图、多渠道故障转移，兼容 OpenAI / Claude / Gemini 接口。",
   robots: { index: false, follow: false },
+  // 站点图标在设置 →「图标」里换；地址固定，内容由 /api/icon 按设置输出（manifest 见 app/manifest.ts）
+  icons: {
+    icon: [{ url: "/api/icon/32.png", sizes: "32x32", type: "image/png" }, { url: "/api/icon/192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/api/icon/180.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: { title: "Prism", capable: true, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
@@ -18,13 +24,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f6fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f0e17" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f7f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#111113" },
   ],
 };
 
-// 在首帧前应用主题，避免闪烁
-const themeScript = `(function(){try{var t=localStorage.getItem('prism-theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;
+// 在首帧前应用主题和图标线条粗细，避免闪烁
+const themeScript = `(function(){try{var e=document.documentElement,t=localStorage.getItem('prism-theme')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)e.classList.add('dark');var s=localStorage.getItem('prism-icon-stroke');if(s)e.setAttribute('data-icons',s)}catch(x){}})()`;
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // 棱音的服装等形象设置：登录前只有 cookie，首屏直接出对的服装

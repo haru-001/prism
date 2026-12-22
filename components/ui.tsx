@@ -17,9 +17,9 @@ export function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (v: 
       aria-checked={on}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${on ? "grad" : "bg-rule"}`}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-acc" : "bg-rule-strong"}`}
     >
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
     </button>
   );
 }
@@ -67,21 +67,21 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === "string" ? title : undefined}
-        className={`card max-h-[92vh] w-full overflow-hidden rounded-b-none shadow-2xl sm:rounded-2xl ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"} flex flex-col`}
+        className={`card max-h-[92dvh] w-full overflow-hidden rounded-b-none shadow-lg sm:rounded-2xl ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"} flex flex-col`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-rule px-5 py-3.5">
-          <div className="font-semibold">{title}</div>
-          <button className="rounded-lg p-1 text-muted hover:bg-hover" onClick={onClose} aria-label="关闭">
+        <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3 sm:px-5">
+          <div className="min-w-0 truncate text-[15px] font-semibold">{title}</div>
+          <button className="rounded-md p-1.5 text-muted transition-colors hover:bg-hover hover:text-ink" onClick={onClose} aria-label="关闭">
             <X size={18} />
           </button>
         </div>
-        <div className="scroll-thin overflow-y-auto p-5">{children}</div>
+        <div className="scroll-thin overflow-y-auto p-4 sm:p-5">{children}</div>
       </div>
     </div>
   );
@@ -92,7 +92,7 @@ export function IdolSay({ children, className = "", size = 36 }: { children: Rea
   return (
     <div className={`flex items-start gap-3 ${className}`}>
       <IdolAvatar size={size} />
-      <div className="rounded-2xl rounded-tl-md border border-rule bg-soft px-3.5 py-2.5 text-sm leading-relaxed text-ink">{children}</div>
+      <div className="rounded-xl rounded-tl-sm border border-rule bg-card px-3.5 py-2.5 text-sm leading-relaxed text-ink">{children}</div>
     </div>
   );
 }
@@ -106,9 +106,9 @@ function EmptyFigure() {
 /** 空白页：棱音 + 一句话 */
 export function Empty({ text, children }: { text: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-4 px-6 py-16 text-center">
+    <div className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
       <EmptyFigure />
-      <p className="max-w-sm text-sm leading-relaxed text-muted">{text}</p>
+      <p className="max-w-xs text-sm leading-relaxed text-muted text-balance">{text}</p>
       {children}
     </div>
   );
@@ -117,13 +117,13 @@ export function Empty({ text, children }: { text: string; children?: React.React
 export function PageHeader({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
   const { setSidebarOpen } = useApp();
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-rule bg-ground/85 px-4 py-3 backdrop-blur md:px-8">
-      <button className="rounded-lg p-1.5 text-muted hover:bg-hover md:hidden" onClick={() => setSidebarOpen(true)} aria-label="打开菜单">
+    <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2 border-b border-rule bg-ground/90 px-3 py-2.5 backdrop-blur-md sm:gap-3 sm:px-4 md:px-8">
+      <button className="-ml-1 rounded-md p-2 text-muted transition-colors hover:bg-hover hover:text-ink md:hidden" onClick={() => setSidebarOpen(true)} aria-label="打开菜单">
         <Menu size={20} />
       </button>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-lg font-bold">{title}</h1>
-        {sub && <p className="truncate text-xs text-muted">{sub}</p>}
+        <h1 className="truncate text-[17px] font-semibold leading-tight tracking-tight">{title}</h1>
+        {sub && <p className="mt-0.5 truncate text-xs text-muted">{sub}</p>}
       </div>
       {right}
     </header>
@@ -162,7 +162,7 @@ export function Toaster() {
         <div
           key={t.id}
           role="status"
-          className={`pointer-events-auto flex items-end gap-1 overflow-hidden rounded-2xl border border-rule bg-card pr-4 text-sm shadow-lg ${t.fig ? "" : "pl-4"} ${
+          className={`pointer-events-auto flex items-end gap-1 overflow-hidden rounded-xl border border-rule bg-card pr-4 text-sm shadow-lg ${t.fig ? "" : "pl-4"} ${
             t.kind === "err" ? "text-bad" : t.kind === "ok" ? "text-ok" : "text-ink"
           }`}
           data-testid="toast"

@@ -4,6 +4,8 @@ import { bad, readJSON } from "@/lib/server/api";
 import type { Settings } from "@/lib/types";
 import { withDb } from "@/lib/server/dbguard";
 import { isMotion, isOutfit } from "@/lib/rinne";
+import { isIconPreset } from "@/lib/icons";
+import { getCustomIcon } from "@/lib/server/icon";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,16 @@ async function PUTHandler(req: Request) {
   if (typeof b.rinneShow === "boolean") patch.rinneShow = b.rinneShow;
   if (typeof b.rinneAuto === "boolean") patch.rinneAuto = b.rinneAuto;
   if (typeof b.rinneAt === "number" && Number.isFinite(b.rinneAt) && b.rinneAt > 0) patch.rinneAt = Math.floor(b.rinneAt);
+  // 站点图标：选预设直接换；选 custom 要先确认真的上传过
+  if (isIconPreset(b.icon)) {
+    patch.icon = b.icon;
+    patch.iconV = b.icon;
+  } else if (b.icon === "custom") {
+    const c = await getCustomIcon({ fresh: true });
+    if (!c) return bad("还没有上传自定义图标");
+    patch.icon = "custom";
+    patch.iconV = c.v;
+  }
   if (b.temperature != null && Number.isFinite(Number(b.temperature))) patch.temperature = Math.min(2, Math.max(0, Number(b.temperature)));
   return Response.json({ settings: await saveSettings(patch) });
 }

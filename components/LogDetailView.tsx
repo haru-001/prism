@@ -26,7 +26,7 @@ function Block({ title, text, max = 60000 }: { title: string; text: string; max?
         <span className="font-semibold text-ink/80">{title}</span>
         {text && (
           <button className="inline-flex items-center gap-1 text-muted hover:text-ink" onClick={() => copyText(text)}>
-            <Copy size={11} /> 复制
+            <Copy size={12} /> 复制
           </button>
         )}
       </div>
@@ -96,7 +96,7 @@ export default function LogDetailView({ id, onReplayed }: { id: string; onReplay
     <div className="space-y-3" data-testid="log-detail">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn-primary btn-sm" onClick={() => void replay()} disabled={replaying || d.truncated} title={d.truncated ? "请求内容被截断过，没法原样重放" : "用同样的请求再发一次"}>
-          {replaying ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} {replaying ? "重放中…" : "一键重放"}
+          {replaying ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />} {replaying ? "重放中…" : "一键重放"}
         </button>
         <span className="text-muted">
           {d.truncated ? "这条请求太大被截断了（或图片被省略），只能看不能重放。" : "密钥、令牌这类敏感信息已打码；重放会重新走一遍线路选择，并记一条新日志。"}

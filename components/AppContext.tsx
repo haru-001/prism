@@ -68,6 +68,8 @@ const emptyBoot: Boot = {
 export function applyTheme(t: Theme) {
   const dark = t === "dark" || (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
+  // 安卓 Chrome 地址栏 / 状态栏颜色跟着手动选的主题走（和 globals.css 的 --ground 一致）
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#111113" : "#f7f7f5"));
 }
 
 export function AppProvider({

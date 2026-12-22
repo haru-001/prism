@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { bustMeta, moodMeta, type Mood, type OutfitId } from "@/lib/rinne";
+import durations from "@/lib/clip-durations.json";
 
 /**
  * 棱音短视频：和同一状态的静态立绘放在同一位置，两者只显示其一：
@@ -13,7 +14,9 @@ import { bustMeta, moodMeta, type Mood, type OutfitId } from "@/lib/rinne";
  * - 每套服装各一段，WebM VP9 带透明通道，单段约 30–250KB
  * - 进入视口才加载和播放（对话里有很多思考 / 出错气泡时不会一起下载），离开视口暂停
  * - replay：播完隔多少毫秒再播一次（0 = 只播一次）
- * - 不播的情况：关掉动效 / 系统减少动态效果、Safari（VP9 透明支持不稳定）、不支持 VP9、加载出错，这时只剩静态图
+ * - Safari 的 VP9 透明支持不稳定，改播同名动图 WebP 回退版（scripts/rinne/make_safari_clips.py 生成，
+ *   高 300、12fps、只播一遍）；播完时机靠 lib/clip-durations.json 里的时长算
+ * - 不播的情况：关掉动效 / 系统减少动态效果、省流量模式、加载出错，这时只剩静态图
  */
 export type ClipId = "idle-blink" | "login-wave" | "image-done" | "guide-point" | "think-loop" | "error-sorry" | "imaging-work";
 export const CLIP_MOOD: Record<ClipId, Mood> = {
@@ -40,31 +43,35 @@ export const CLIP_FILES: Record<OutfitId, ClipId[]> = {
   bridal: [...BASE],
   sport: [...BASE],
   winter: [...BASE],
+  lapis: [...BASE],
 };
 export function hasClip(outfit: OutfitId, clip: ClipId) {
   return CLIP_FILES[outfit]?.includes(clip) ?? false;
 }
 
-let support: boolean | null = null;
-function canPlayAlpha() {
-  if (support !== null) return support;
-  if (typeof window === "undefined") return false;
+type ClipMode = "webm" | "webp" | null;
+let support: ClipMode | undefined;
+function clipMode(): ClipMode {
+  if (support !== undefined) return support;
+  if (typeof window === "undefined") return null;
+  // 省流量模式（Android Chrome 的「精简模式」/ Save-Data）下不下载视频，只显示立绘
+  const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (saveData) return (support = null);
   const ua = navigator.userAgent;
   const safari = /Safari\//.test(ua) && !/(Chrome|Chromium|CriOS|Edg|Firefox|FxiOS)\//.test(ua);
   const v = document.createElement("video");
-  // 省流量模式（Android Chrome 的「精简模式」/ Save-Data）下不下载视频，只显示立绘
-  const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  support = !safari && !saveData && !!v.canPlayType('video/webm; codecs="vp9"');
+  support = !safari && v.canPlayType('video/webm; codecs="vp9"') ? "webm" : "webp";
   return support;
 }
 
 export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; outfit: OutfitId; bust: boolean; replay?: number }) {
   const ref = useRef<HTMLVideoElement>(null);
-  const [ok, setOk] = useState(false);
-  useEffect(() => setOk(canPlayAlpha()), []);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [mode, setMode] = useState<ClipMode>(null);
+  useEffect(() => setMode(clipMode()), []);
   useEffect(() => {
     const v = ref.current;
-    if (!ok || !v) return;
+    if (mode !== "webm" || !v) return;
     let t: ReturnType<typeof setTimeout> | undefined;
     const fig = v.closest(".rn-fig");
     // 等第一帧真正画到屏幕上再藏立绘：只听 playing 时偶尔会先藏了立绘、视频还没出帧，闪一下空白
@@ -148,10 +155,88 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
       v.removeEventListener("error", off);
       if (t) clearTimeout(t);
     };
-  }, [ok, replay, clip, outfit]);
-  if (!ok || !hasClip(outfit, clip)) return null;
+  }, [mode, replay, clip, outfit]);
+  // Safari 回退：动图 WebP 只播一遍，靠时长算播完；重播时换个查询参数重新加载（走缓存，不重新下载）
+  useEffect(() => {
+    const img = imgRef.current;
+    if (mode !== "webp" || !img) return;
+    const fig = img.closest(".rn-fig");
+    const seconds = (durations as Record<string, number>)[`${outfit}/${clip}`] ?? 3;
+    let run = 0;
+    let visible = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let gapTimer: ReturnType<typeof setTimeout> | undefined;
+    const off = () => {
+      if (!fig?.classList.contains("rn-clip-on")) return;
+      fig.classList.add("rn-clip-swap");
+      fig.classList.remove("rn-clip-on");
+      requestAnimationFrame(() => requestAnimationFrame(() => fig.classList.remove("rn-clip-swap")));
+    };
+    const stop = () => {
+      if (timer) clearTimeout(timer);
+      if (gapTimer) clearTimeout(gapTimer);
+      timer = gapTimer = undefined;
+      off();
+      img.removeAttribute("src");
+    };
+    const start = () => {
+      if (!visible || document.hidden) return;
+      run += 1;
+      img.onload = () => {
+        fig?.classList.add("rn-clip-on");
+        timer = setTimeout(() => {
+          timer = undefined;
+          off();
+          if (replay > 0 && visible)
+            gapTimer = setTimeout(start, Math.round(replay * (0.8 + Math.random() * 0.6)));
+        }, seconds * 1000);
+      };
+      img.onerror = () => setMode(null);
+      img.src = `/img/rinne/clips/${outfit}/${clip}.webp${run > 1 ? `?r=${run}` : ""}`;
+    };
+    const io =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (es) => {
+              visible = es.some((e) => e.isIntersecting);
+              if (visible) {
+                if (!timer && !gapTimer && !img.getAttribute("src")) start();
+              } else stop();
+            },
+            { rootMargin: "120px" },
+          )
+        : null;
+    const onVis = () => (document.hidden ? stop() : visible && start());
+    document.addEventListener("visibilitychange", onVis);
+    if (io) io.observe(fig ?? img);
+    else {
+      visible = true;
+      start();
+    }
+    return () => {
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
+      stop();
+    };
+  }, [mode, replay, clip, outfit]);
+  if (!mode || !hasClip(outfit, clip)) return null;
   const mood = CLIP_MOOD[clip];
   const lb = bust ? { ...bustMeta(outfit, mood), ar: moodMeta(outfit, mood).ar } : null;
+  const style = { zIndex: 2, ...(lb ? { "--ty": lb.ty, "--bx": lb.bx, "--lar": lb.ar, width: `calc(var(--H) / var(--k) * ${lb.ar})` } : { width: "auto" }) } as React.CSSProperties;
+  if (mode === "webp")
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        ref={imgRef}
+        key={`${outfit}/${clip}`}
+        className="rn-layer rn-clip"
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        data-rinne-clip={`${outfit}/${clip}`}
+        style={style}
+      />
+    );
   return (
     <video
       ref={ref}
@@ -163,8 +248,9 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
       preload="auto"
       aria-hidden="true"
       data-rinne-clip={`${outfit}/${clip}`}
-      onError={() => setOk(false)}
-      style={{ zIndex: 2, ...(lb ? { "--ty": lb.ty, "--bx": lb.bx, "--lar": lb.ar, width: `calc(var(--H) / var(--k) * ${lb.ar})` } : { width: "auto" }) } as React.CSSProperties}
+      disablePictureInPicture
+      onError={() => setMode(null)}
+      style={style}
     />
   );
 }

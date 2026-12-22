@@ -371,7 +371,7 @@ export function ChannelEditor({
                         onClick={() => setModels((cur) => (on ? cur.filter((x) => x !== m) : [...cur, m]))}
                         aria-label={on ? `取消 ${m}` : `启用 ${m}`}
                       >
-                        {on && <Check size={11} />}
+                        {on && <Check size={12} />}
                       </button>
                       <button className="min-w-0 flex-1 truncate text-left font-mono text-xs" onClick={() => setModels((cur) => (on ? cur.filter((x) => x !== m) : [...cur, m]))}>
                         {m}

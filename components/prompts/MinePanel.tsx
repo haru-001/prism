@@ -67,11 +67,11 @@ export function MineGrid({ onEdit, loaded }: { onEdit: (p?: Partial<UserPrompt>)
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-2 sm:max-w-sm">
-          <Search size={15} className="text-muted" />
+          <Search size={16} className="text-muted" />
           <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索我的提示词" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <button className="btn-primary" onClick={() => onEdit()} data-testid="prompt-new">
-          <Plus size={15} /> 新建提示词
+          <Plus size={16} /> 新建提示词
         </button>
       </div>
       {cats.length > 0 && (
@@ -100,14 +100,14 @@ export function MineGrid({ onEdit, loaded }: { onEdit: (p?: Partial<UserPrompt>)
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {list.map((p) => (
-            <button key={p.id} className="card group overflow-hidden text-left transition hover:-translate-y-0.5 hover:shadow-md" onClick={() => setOpen(p.id)} data-testid="mine-card">
+            <button key={p.id} className="card group overflow-hidden text-left transition-colors hover:border-rule-strong" onClick={() => setOpen(p.id)} data-testid="mine-card">
               <div className="relative aspect-[4/3] overflow-hidden bg-soft">
                 {p.cover ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={thumbOf(p.cover, 512)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 ) : (
-                  <div className="grad flex h-full w-full items-end p-3 opacity-90">
-                    <span className="line-clamp-3 text-xs leading-snug text-white/90">{p.prompt}</span>
+                  <div className="flex h-full w-full items-end bg-soft p-3">
+                    <span className="line-clamp-3 text-xs leading-snug text-muted">{p.prompt}</span>
                   </div>
                 )}
               </div>
@@ -198,20 +198,20 @@ export function SavedList({ kind, manifest, onOpenSx }: { kind: "fav" | "recent"
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-2 sm:max-w-sm">
-          <Search size={15} className="text-muted" />
+          <Search size={16} className="text-muted" />
           <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder={kind === "fav" ? "搜索收藏" : "搜索最近使用"} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <span className="text-xs text-muted">{list.length} 条</span>
         <div className="ml-auto flex gap-1.5">
           <button className="btn-ghost btn-sm" onClick={backup} title="导出我的提示词、收藏和最近使用">
-            <Download size={13} /> 导出
+            <Download size={14} /> 导出
           </button>
           <button className="btn-ghost btn-sm" onClick={() => fileRef.current?.click()} title="导入备份（也支持 haru 的备份文件）">
-            <Upload size={13} /> 导入
+            <Upload size={14} /> 导入
           </button>
           {all.length > 0 && (
             <button className="btn-danger btn-sm" onClick={clear}>
-              <Trash2 size={13} /> 清空
+              <Trash2 size={14} /> 清空
             </button>
           )}
           <input
@@ -252,16 +252,16 @@ export function SavedList({ kind, manifest, onOpenSx }: { kind: "fav" | "recent"
               </button>
               <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
                 <button className="btn-ghost btn-sm" onClick={() => copyText(x.text)} aria-label="复制">
-                  <Copy size={13} />
+                  <Copy size={14} />
                   <span className="hidden sm:inline">复制</span>
                 </button>
                 <button className="btn-primary btn-sm" onClick={() => draw(x)}>
-                  <Palette size={13} />
+                  <Palette size={14} />
                   <span className="hidden sm:inline">去画图</span>
                 </button>
                 {x.src === "sx" && (
                   <button className="btn-ghost btn-sm hidden sm:inline-flex" onClick={() => onOpenSx(Number(x.key.slice(3)))}>
-                    <ExternalLink size={13} /> 原条目
+                    <ExternalLink size={14} /> 原条目
                   </button>
                 )}
                 <button className="rounded-lg p-1 text-muted hover:text-bad" onClick={() => remove(x.key)} aria-label="移除">

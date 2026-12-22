@@ -122,14 +122,14 @@ export default function SyncPanel({ onDone }: { onDone: () => void }) {
       {msg && <p className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${running ? "bg-soft" : "bg-soft"}`}>{msg}{running && ` 已用 ${elapsed} 秒`}</p>}
       <div className="flex flex-wrap gap-2">
         <button className="btn-primary" disabled={running} onClick={sync} data-testid="lib-sync">
-          {running ? <Loader2 size={15} className="animate-spin" /> : <CloudDownload size={15} />} {running ? "同步中，请稍候…" : "同步"}
+          {running ? <Loader2 size={16} className="animate-spin" /> : <CloudDownload size={16} />} {running ? "同步中，请稍候…" : "同步"}
         </button>
         <button className="btn-ghost" disabled={running || checking} onClick={check}>
-          <RefreshCw size={15} /> 检查更新
+          <RefreshCw size={16} /> 检查更新
         </button>
         {st?.local.source === "synced" && (
           <button className="btn-ghost ml-auto" disabled={running} onClick={revert}>
-            <RotateCcw size={15} /> 恢复内置数据
+            <RotateCcw size={16} /> 恢复内置数据
           </button>
         )}
       </div>

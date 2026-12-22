@@ -195,7 +195,7 @@ export default function TokenManager({ onDefaultChange }: { onDefaultChange?: (k
             return (
               <div key={t.id} className="px-4 py-3" data-testid="token-row">
                 <div className="flex flex-wrap items-center gap-2">
-                  <KeyRound size={15} className="shrink-0 text-muted" />
+                  <KeyRound size={16} className="shrink-0 text-muted" />
                   <span className="font-medium">{t.name}</span>
                   {t.id === "default" && <span className="rounded-md bg-soft px-1.5 py-px text-[11px] text-muted">默认</span>}
                   <span className={`rounded-md px-1.5 py-px text-[11px] font-medium ${st.cls}`}>{st.text}</span>
@@ -205,7 +205,7 @@ export default function TokenManager({ onDefaultChange }: { onDefaultChange?: (k
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
                   <button className="inline-flex items-center gap-1 font-mono hover:text-ink" onClick={() => copyText(t.key)} title="复制 Key">
-                    {mask(t.key)} <Copy size={11} />
+                    {mask(t.key)} <Copy size={12} />
                   </button>
                   <span>模型：{t.models?.length ? t.models.join("、") : "不限"}</span>
                   <span>过期：{t.expiresAt ? fmtDate(t.expiresAt) : "永不"}</span>

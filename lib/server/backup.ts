@@ -9,6 +9,8 @@ import { listTokens, mergeTokens } from "./tokens";
 import { getPricing, normalizePricing, savePricing } from "./stats";
 import { listPresets, normalizePresets, savePresets } from "./presets";
 import type { Channel, Conversation, Preset, Pricing, Settings, TokenRecord } from "../types";
+import { getCustomIcon, isCustomIcon, saveCustomIcon, type CustomIcon } from "./icon";
+import { DEFAULT_ICON, isIconChoice } from "../icons";
 
 /**
  * 一键备份 / 恢复
@@ -16,7 +18,7 @@ import type { Channel, Conversation, Preset, Pricing, Settings, TokenRecord } fr
  * - 上游 Key 在文件里仍是 PRISM_SECRET 加密后的样子（双重加密），换了 PRISM_SECRET 的部署解不开这些 Key，预览时会标出来
  * - 恢复前先预览：哪些会被覆盖、哪些是新增、哪些保持不动
  * - 恢复按「同 ID 覆盖、其余保留」合并，不会删掉备份里没有的东西
- * - 图片文件本身不在备份里（会话里只有图片链接）
+ * - 图片文件本身不在备份里（会话里只有图片链接）；自定义站点图标例外，随「设置」一起备份
  */
 
 export const SECTIONS = ["channels", "settings", "tokens", "conversations"] as const;
@@ -29,7 +31,8 @@ export interface BackupData {
   createdAt: number;
   sections: Section[];
   channels?: Channel[];
-  settings?: { settings: Settings; presets: Preset[]; pricing: Pricing };
+  /** icon：上传过的自定义站点图标（各尺寸 PNG，几十 KB）；没上传过就没有这一项 */
+  settings?: { settings: Settings; presets: Preset[]; pricing: Pricing; icon?: CustomIcon | null };
   tokens?: TokenRecord[];
   conversations?: Conversation[];
 }
@@ -124,8 +127,8 @@ export async function collectBackup(sections: Section[]): Promise<BackupData> {
   await Promise.all([
     want.has("channels") && listChannels({ fresh: true }).then((v) => (data.channels = v)),
     want.has("settings") &&
-      Promise.all([getSettings({ fresh: true }), listPresets({ fresh: true }), getPricing({ fresh: true })]).then(
-        ([settings, presets, pricing]) => (data.settings = { settings, presets, pricing }),
+      Promise.all([getSettings({ fresh: true }), listPresets({ fresh: true }), getPricing({ fresh: true }), getCustomIcon({ fresh: true })]).then(
+        ([settings, presets, pricing, icon]) => (data.settings = { settings, presets, pricing, ...(icon ? { icon } : {}) }),
       ),
     want.has("tokens") && listTokens({ fresh: true }).then((v) => (data.tokens = v)),
     want.has("conversations") && allConversations().then((v) => (data.conversations = v)),
@@ -154,6 +157,7 @@ const SETTING_LABEL: Record<string, string> = {
   rinneShow: "显示棱音",
   rinneAuto: "自动换装",
   rinneAt: "形象设置修改时间",
+  icon: "站点图标",
 };
 function show(v: unknown) {
   if (v === undefined || v === null || v === "") return "（空）";
@@ -204,6 +208,7 @@ export async function previewBackup(data: BackupData) {
       changes,
       presets: { count: presets.length, ...splitById(presets, await listPresets({ fresh: true }), (p) => p.name) },
       pricing: { rules: pricing.rules.length, current: (await getPricing({ fresh: true })).rules.length },
+      customIcon: isCustomIcon(data.settings?.icon),
     };
   }
   if (has("tokens")) {
@@ -238,10 +243,19 @@ export async function restoreBackup(data: BackupData, sections: Section[]) {
     done.channels = data.channels.length;
   }
   if (want.has("settings") && data.settings) {
+    // 自定义图标先恢复，设置里的 icon=custom 才有图可用
+    const icon = isCustomIcon(data.settings.icon) ? data.settings.icon : null;
+    if (icon) await saveCustomIcon(icon);
     if (data.settings.settings) {
       const allowed = Object.keys(SETTING_LABEL);
-      const s = Object.fromEntries(Object.entries(data.settings.settings).filter(([k]) => allowed.includes(k)));
-      await saveSettings(s as Partial<Settings>);
+      const s = Object.fromEntries(Object.entries(data.settings.settings).filter(([k]) => allowed.includes(k))) as Partial<Settings>;
+      if (s.icon !== undefined) {
+        // 版本号跟着图标走，不从备份里照抄；备份里是 custom 却没带图（或图坏了）就退回默认
+        const custom = s.icon === "custom" ? icon || (await getCustomIcon({ fresh: true })) : null;
+        if (!isIconChoice(s.icon) || (s.icon === "custom" && !custom)) s.icon = DEFAULT_ICON;
+        s.iconV = custom && s.icon === "custom" ? custom.v : s.icon;
+      }
+      await saveSettings(s);
     }
     const incoming = normalizePresets(data.settings.presets || []);
     const cur = await listPresets({ fresh: true });

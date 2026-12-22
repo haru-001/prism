@@ -146,7 +146,7 @@ export default function GalleryPage() {
           items && items.length > 0 ? (
             <div className="flex items-center gap-2">
             <button className={`btn-ghost btn-sm ${picking ? "chip-on" : ""}`} onClick={() => (picking ? endPick() : setPicking(true))} data-testid="gallery-pick">
-              {picking ? <X size={13} /> : <CheckSquare size={13} />} {picking ? "取消" : "批量"}
+              {picking ? <X size={14} /> : <CheckSquare size={14} />} {picking ? "取消" : "批量"}
             </button>
             <label className="flex w-44 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5 sm:w-60">
               <Search size={14} className="text-muted" />
@@ -172,7 +172,7 @@ export default function GalleryPage() {
               ] as const
             ).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={kind === k} className={`chip px-3 py-1 text-sm ${kind === k ? "chip-on" : ""}`} onClick={() => setKind(k)}>
-                {k === "video" && <Film size={13} />} {l}
+                {k === "video" && <Film size={14} />} {l}
               </button>
             ))}
           </div>
@@ -198,10 +198,10 @@ export default function GalleryPage() {
                 {picked.size === list.length ? "全不选" : "全选"}
               </button>
               <button className="btn-primary btn-sm ml-auto" disabled={!picked.size || busy} onClick={savePicked} data-testid="gallery-save-picked">
-                {busy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} 保存所选
+                {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} 保存所选
               </button>
               <button className="btn-danger btn-sm" disabled={!picked.size || busy} onClick={removePicked} data-testid="gallery-del-picked">
-                <Trash2 size={13} /> 删除所选
+                <Trash2 size={14} /> 删除所选
               </button>
             </div>
           )}
@@ -321,18 +321,18 @@ export default function GalleryPage() {
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button className="btn-primary btn-sm" onClick={() => void save(view)}>
-                <Download size={13} /> 保存到本地
+                <Download size={14} /> 保存到本地
               </button>
               <button className="btn-ghost btn-sm" onClick={() => copyText(view.prompt, "提示词已复制")}>
-                <Copy size={13} /> 复制提示词
+                <Copy size={14} /> 复制提示词
               </button>
               {view.convId && (
                 <Link href={`/c/${view.convId}`} className="btn-ghost btn-sm">
-                  <MessageSquare size={13} /> 回到对话
+                  <MessageSquare size={14} /> 回到对话
                 </Link>
               )}
               <button className="btn-danger btn-sm ml-auto" onClick={() => remove(view)}>
-                <Trash2 size={13} /> 删除
+                <Trash2 size={14} /> 删除
               </button>
             </div>
           </div>

@@ -6,7 +6,7 @@ import { useRinne } from "@/components/rinne/RinneProvider";
 export function PrismLogo({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={className} aria-label="Prism">
-      <rect width="64" height="64" rx="16" fill="#1b1830" />
+      <rect width="64" height="64" rx="14" fill="#1f1f23" />
       <line x1="6" y1="35" x2="25" y2="35" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".9" />
       <path d="M32 14 L48 44 L16 44 Z" fill="#fff" />
       <line x1="40" y1="30" x2="58" y2="22" stroke="#a78bfa" strokeWidth="3" strokeLinecap="round" />
@@ -19,8 +19,8 @@ export function PrismLogo({ size = 32, className = "" }: { size?: number; classN
 export function Brand({ small = false }: { small?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <PrismLogo size={small ? 26 : 32} />
-      <span className={`font-extrabold tracking-tight ${small ? "text-base" : "text-lg"}`}>Prism</span>
+      <PrismLogo size={small ? 24 : 28} className="dark:ring-1 dark:ring-white/10 rounded-[7px]" />
+      <span className={`font-semibold tracking-tight ${small ? "text-[15px]" : "text-[17px]"}`}>Prism</span>
     </div>
   );
 }
@@ -34,7 +34,7 @@ export function IdolAvatar({ size = 28, mood = "welcome", exact = false, classNa
     <img
       src={a.src}
       srcSet={a.srcSet}
-      alt="棱音"
+      alt={outfit === "lapis" ? "Lapis" : "棱音"}
       width={size}
       height={size}
       loading="lazy"

@@ -22,8 +22,8 @@ function Pre({ children }: { children?: ReactNode }) {
   const lang = /language-([\w+-]+)/.exec(cls)?.[1] || "text";
   const code = textOf(children).replace(/\n$/, "");
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-white/5">
-      <div className="flex items-center justify-between bg-[#1d1a29] px-3 py-1.5 text-[11px] text-white/60">
+    <div className="md-code my-3 overflow-hidden rounded-xl border border-black/5 bg-[#16161a] dark:border-white/10">
+      <div className="flex items-center justify-between border-b border-white/5 bg-[#1c1c21] px-3 py-1.5 text-[11px] text-white/60">
         <span className="font-mono">{lang}</span>
         <button className="flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-white/10 hover:text-white" onClick={() => copyText(code, "代码已复制")}>
           <Copy size={12} /> 复制

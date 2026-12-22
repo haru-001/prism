@@ -241,17 +241,17 @@ export function PromptDrawer({
         <div className="border-t border-rule px-4 py-3 sm:px-5">
           <div className="grid grid-cols-[1.5fr_1fr_1fr_1fr] gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             <button className="btn-primary px-2 sm:px-3.5" disabled={!ready} onClick={draw} data-testid="prompt-draw">
-              <Palette size={15} /> 用这个画
+              <Palette size={16} /> 用这个画
             </button>
             <button className="btn-ghost px-2 sm:px-3.5" disabled={!ready} onClick={toChat} title="发到对话">
-              <MessageSquare size={15} /> <span className="sm:hidden">对话</span>
+              <MessageSquare size={16} /> <span className="sm:hidden">对话</span>
               <span className="hidden sm:inline">发到对话</span>
             </button>
             <button className="btn-ghost px-2 sm:px-3.5" disabled={!ready} onClick={copy}>
-              <Copy size={15} /> 复制
+              <Copy size={16} /> 复制
             </button>
             <button className={`btn-ghost px-2 sm:px-3.5 ${fav ? "!text-warn" : ""}`} disabled={!ready} onClick={star} aria-pressed={fav}>
-              <Star size={15} fill={fav ? "currentColor" : "none"} /> {fav ? "已收藏" : "收藏"}
+              <Star size={16} fill={fav ? "currentColor" : "none"} /> {fav ? "已收藏" : "收藏"}
             </button>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -262,17 +262,17 @@ export function PromptDrawer({
             )}
             {onSaveAsMine && (
               <button className="btn-ghost btn-sm" disabled={!ready} onClick={() => onSaveAsMine(filled)}>
-                <BookmarkPlus size={13} /> 存为我的提示词
+                <BookmarkPlus size={14} /> 存为我的提示词
               </button>
             )}
             {onEdit && (
               <button className="btn-ghost btn-sm" onClick={onEdit}>
-                <Pencil size={13} /> 编辑
+                <Pencil size={14} /> 编辑
               </button>
             )}
             {onDelete && (
               <button className="btn-danger btn-sm" onClick={onDelete}>
-                <Trash2 size={13} /> 删除
+                <Trash2 size={14} /> 删除
               </button>
             )}
             <span className="ml-auto hidden text-muted sm:inline">← → 翻页 · Esc 关闭</span>

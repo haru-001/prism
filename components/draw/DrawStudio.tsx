@@ -298,7 +298,7 @@ export function DrawStudio() {
         sub="写描述、挑参数、出图；作品自动存进图库"
         right={
           <Link href="/prompts" className="btn-ghost btn-sm">
-            <BookOpen size={13} /> 提示词库
+            <BookOpen size={14} /> 提示词库
           </Link>
         }
       />
@@ -340,7 +340,7 @@ export function DrawStudio() {
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted">画面描述</span>
+                  <span className="text-xs font-medium text-muted">画面描述</span>
                   <span className="flex items-center gap-2 text-[11px] text-muted">
                     <Link href="/prompts" className="hover:text-acc-ink">
                       从提示词库挑
@@ -402,7 +402,7 @@ export function DrawStudio() {
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={thumbOf(u, 256)} alt="参考图" className="h-full w-full object-cover" />
                       <button className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-0.5 text-white" onClick={() => setRefs((r) => r.filter((x) => x !== u))} aria-label="移除参考图">
-                        <X size={11} />
+                        <X size={12} />
                       </button>
                     </div>
                   ))}
@@ -469,9 +469,9 @@ export function DrawStudio() {
                 )}
               </div>
 
-              <div className="sticky bottom-0 -mx-4 -mb-4 border-t border-rule bg-card/95 px-4 pb-4 pt-3 backdrop-blur lg:static lg:mx-0 lg:mb-0 lg:border-0 lg:bg-transparent lg:p-0">
+              <div className="sticky bottom-0 -mx-4 -mb-4 rounded-b-2xl border-t border-rule bg-card/95 px-4 pb-4 pt-3 backdrop-blur lg:static lg:rounded-none lg:mx-0 lg:mb-0 lg:border-0 lg:bg-transparent lg:p-0">
                 <button className="btn-primary w-full py-2.5 text-[15px]" onClick={generate} disabled={!cur || !ready} data-testid="draw-go">
-                  <Wand2 size={17} /> 生成{form.n > 1 ? ` ${form.n} 张` : ""}
+                  <Wand2 size={16} /> 生成{form.n > 1 ? ` ${form.n} 张` : ""}
                 </button>
                 <p className="mt-1.5 hidden text-center text-[11px] text-muted sm:block">Ctrl / ⌘ + Enter 生成 · 可以连续提交，排队并行出图</p>
               </div>
@@ -590,7 +590,7 @@ export function DrawStudio() {
               {!doneTiles.length && (
                 <div className="mt-3">
                   <Link href="/prompts" className="btn-ghost btn-sm">
-                    <BookOpen size={13} /> 打开提示词库
+                    <BookOpen size={14} /> 打开提示词库
                   </Link>
                 </div>
               )}
@@ -639,26 +639,26 @@ export function DrawStudio() {
             {view.job?.revisedPrompt && <p className="mt-1 text-xs text-muted">模型改写后的描述：{view.job.revisedPrompt}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               <button className="btn-primary btn-sm" onClick={() => void download(view.url, `prism-${Date.now()}`)}>
-                <Download size={13} /> 保存
+                <Download size={14} /> 保存
               </button>
               <button className="btn-ghost btn-sm" onClick={() => reuse(view)}>
-                <Palette size={13} /> 复用提示词
+                <Palette size={14} /> 复用提示词
               </button>
               <button className="btn-ghost btn-sm" onClick={() => again(view)}>
-                <RotateCcw size={13} /> 再来一次
+                <RotateCcw size={14} /> 再来一次
               </button>
               <button className="btn-ghost btn-sm" onClick={() => asRef(view)}>
-                <ImagePlus size={13} /> 作参考图
+                <ImagePlus size={14} /> 作参考图
               </button>
               <button className="btn-ghost btn-sm" onClick={() => toChat(view)}>
-                <MessageSquare size={13} /> 发到对话
+                <MessageSquare size={14} /> 发到对话
               </button>
               <button className="btn-ghost btn-sm" onClick={() => copyText(view.prompt, "提示词已复制")}>
-                <Copy size={13} /> 复制提示词
+                <Copy size={14} /> 复制提示词
               </button>
               {view.galleryId && (
                 <button className="btn-danger btn-sm ml-auto" onClick={() => void remove(view)}>
-                  <Trash2 size={13} /> 删除
+                  <Trash2 size={14} /> 删除
                 </button>
               )}
             </div>

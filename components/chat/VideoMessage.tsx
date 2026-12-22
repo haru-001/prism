@@ -100,14 +100,14 @@ export function VideoResultView({ m, isLast, justDone, onRegen, rinneOn }: { m: 
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <a className="btn-ghost btn-sm" href={src} download={`prism-${m.id}.mp4`} data-testid="video-download">
-          <Download size={13} /> 下载
+          <Download size={14} /> 下载
         </a>
         <button className="btn-ghost btn-sm" onClick={() => copyText(abs(), "视频链接已复制（带签名，不登录也能打开）")}>
-          <Link2 size={13} /> 复制链接
+          <Link2 size={14} /> 复制链接
         </button>
         {onRegen && (
           <button className="btn-ghost btn-sm" onClick={onRegen}>
-            <RefreshCw size={13} /> 重新生成
+            <RefreshCw size={14} /> 重新生成
           </button>
         )}
       </div>

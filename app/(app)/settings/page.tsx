@@ -17,13 +17,14 @@ const PresetManager = dynamic(() => import("@/components/PresetManager"), { ssr:
 const BackupPanel = dynamic(() => import("@/components/BackupPanel"), { ssr: false, loading: () => <div className="shimmer h-24 rounded-xl" /> });
 const Wardrobe = dynamic(() => import("@/components/rinne/Wardrobe").then((m) => m.Wardrobe), { ssr: false, loading: () => <div className="shimmer h-64 rounded-xl" /> });
 const VideoPanel = dynamic(() => import("@/components/VideoPanel"), { ssr: false, loading: () => <div className="shimmer h-40 rounded-xl" /> });
+const IconSettings = dynamic(() => import("@/components/IconSettings"), { ssr: false, loading: () => <div className="shimmer h-40 rounded-lg" /> });
 const DbPanel = dynamic(() => import("@/components/DbPanel").then((m) => m.DbPanel), { ssr: false, loading: () => <div className="shimmer h-24 rounded-xl" /> });
 
 function Section({ title, sub, children, id }: { title: string; sub?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className="card scroll-mt-20 p-5" id={id}>
-      <h2 className="font-semibold">{title}</h2>
-      {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
+    <section className="card scroll-mt-20 p-4 sm:p-5" id={id}>
+      <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+      {sub && <p className="mt-1 text-xs leading-relaxed text-muted">{sub}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -98,7 +99,7 @@ export default function SettingsPage() {
   return (
     <div className="scroll-thin h-full overflow-y-auto">
       <PageHeader title="设置" />
-      <div className="mx-auto max-w-2xl space-y-4 px-4 py-6 md:px-8">
+      <div className="mx-auto max-w-2xl space-y-3 px-3 py-5 sm:space-y-4 sm:px-4 sm:py-6 md:px-8">
         <RinnePageHead page="settings">{fill(copy.persona.hello, { name })}</RinnePageHead>
 
         <Section title="棱音怎么称呼你" sub="界面台词和「让模型也用棱音的口吻」都会用这个称呼">
@@ -126,7 +127,7 @@ export default function SettingsPage() {
           </p>
         </Section>
 
-        <Section id="wardrobe" title="形象 / 衣柜" sub="九套服装，选好后所有页面的棱音都会换上；选择保存在设置里，换设备也一样">
+        <Section id="wardrobe" title="形象 / 衣柜" sub="棱音的九套服装，或 Lapis 形象；选好后所有页面都会换上，选择保存在设置里，换设备也一样">
           <Wardrobe />
         </Section>
 
@@ -182,6 +183,10 @@ export default function SettingsPage() {
               </button>
             ))}
           </div>
+        </Section>
+
+        <Section id="icon" title="图标" sub="浏览器标签页和安卓主屏幕上的站点图标，可以选内置的，也可以上传自己的">
+          <IconSettings />
         </Section>
 
         <Section title="访问密码">

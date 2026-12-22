@@ -825,7 +825,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                   clip="guide-point"
                   replay={9000}
                   link={
-                    <RinneBubble title="我是棱音，您的专属秘书。">
+                    <RinneBubble title={rinneOutfit === "lapis" ? "我是 Lapis，你的专属助手。" : "我是棱音，您的专属秘书。"}>
                       <p className="mb-3">{fill(copy.chat.emptyNoChannel, { name })}</p>
                       <Link href="/channels" className="btn-primary btn-sm">
                         去接入线路
@@ -865,8 +865,8 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                     {copy.suggestions.map((s) => {
                       const Icon = ICONS[s.kind];
                       return (
-                        <button key={s.title} className="card flex items-start gap-2.5 p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md" onClick={() => suggestion(s.kind, s.prompt)}>
-                          <span className="grad flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white">
+                        <button key={s.title} className="card flex items-start gap-2.5 p-3.5 text-left transition-colors hover:border-rule-strong hover:bg-hover/50" onClick={() => suggestion(s.kind, s.prompt)}>
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-soft text-acc-ink">
                             <Icon size={16} />
                           </span>
                           <span className="min-w-0">

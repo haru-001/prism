@@ -14,7 +14,7 @@ const MOTIONS: { v: RinneMotion; t: string }[] = [
 ];
 
 /**
- * 设置里的「形象 / 衣柜」：九套服装，选择存在设置里。
+ * 设置里的「形象 / 衣柜」：棱音九套服装 + Lapis 形象，选择存在设置里。
  * 悬停（或键盘聚焦）缩略图时左边先预览那一套，移开就回到当前这套；点下去才真正换上。
  * 打开「自动换装」后按时段和季节圈出几套，每次访问随机挑一套（同一次访问内不变，尽量不和上次重复）；选中的那套会进工作日白天的候选。
  */
@@ -43,7 +43,7 @@ export function Wardrobe() {
         </div>
       </div>
       <div className="min-w-0">
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="棱音的服装">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="形象选择">
           {OUTFITS.map((o) => {
             const t = thumbSrc(o.id);
             const on = o.id === chosen;
@@ -86,13 +86,13 @@ export function Wardrobe() {
         <div className="mt-4 space-y-3 text-sm">
           <div className="flex items-center gap-3">
             <Toggle on={show} onChange={(v) => setPrefs({ show: v })} />
-            <span>在界面里显示棱音的立绘</span>
+            <span>在界面里显示立绘</span>
           </div>
           <div className="flex items-start gap-3">
             <Toggle on={auto} onChange={(v) => setPrefs({ auto: v })} />
             <span>
               按时段自动换装（默认开）
-              <span className="block text-xs text-muted">按时段和季节挑几套合适的，每次打开随机换一套（尽量不和上次重复）：深夜居家，周末运动或便装，周五、周六晚上礼服或旗袍；工作日白天在选中的那套、职业装和当季服装里换。开着时手动点一套，会先穿到这个时段结束再恢复自动。</span>
+              <span className="block text-xs text-muted">按时段和季节挑几套合适的，每次打开随机换一套（尽量不和上次重复）：深夜居家，周末运动或便装，周五、周六晚上礼服或旗袍；工作日白天在选中的那套、职业装和当季服装里换。开着时手动点一套，会先穿到这个时段结束再恢复自动。选 Lapis 时不自动换装，一直是她。</span>
               {auto && until && (
                 <span className="mt-1 block text-xs text-[var(--acc)]" data-testid="wardrobe-pinned">
                   手动换上的这套会保持到 {until}，之后恢复自动换装

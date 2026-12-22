@@ -9,7 +9,7 @@ import { copy } from "@/lib/copy";
 
 const SECTIONS = [
   { k: "channels", l: "渠道" },
-  { k: "settings", l: "设置（含提示词预设、模型单价）" },
+  { k: "settings", l: "设置（含提示词预设、模型单价、自定义图标）" },
   { k: "tokens", l: "令牌" },
   { k: "conversations", l: "会话" },
 ] as const;
@@ -26,7 +26,7 @@ interface Preview {
   sections: Sec[];
   detail: {
     channels?: Split & { keyProblems: string[] };
-    settings?: { changes: { label: string; from: string; to: string }[]; presets: Split; pricing: { rules: number; current: number } };
+    settings?: { changes: { label: string; from: string; to: string }[]; presets: Split; pricing: { rules: number; current: number }; customIcon?: boolean };
     tokens?: Split & { defaultKeyChanges: boolean };
     conversations?: { count: number; overwrite: string[]; add: number; addSample: string[]; keep: number };
   };
@@ -194,6 +194,7 @@ export default function BackupPanel() {
                 <Row k="模型单价">
                   整份替换：现在 {d.settings.pricing.current} 条 → 备份里 {d.settings.pricing.rules} 条
                 </Row>
+                {d.settings.customIcon && <Row k="自定义图标">备份里带着一张，会替换现在上传的那张</Row>}
               </PreviewBlock>
             )}
             {d.tokens && (

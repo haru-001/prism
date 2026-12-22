@@ -101,7 +101,7 @@ export default function PricingEditor({ onSaved }: { onSaved?: () => void }) {
                 <Plus size={12} /> 加一条
               </button>
               <button className="btn-primary btn-sm" disabled={!dirty || saving} onClick={() => void save()}>
-                {saving && <Loader2 size={13} className="animate-spin" />} 保存单价
+                {saving && <Loader2 size={14} className="animate-spin" />} 保存单价
               </button>
             </div>
           </div>

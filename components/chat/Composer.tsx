@@ -206,13 +206,13 @@ export function Composer(p: {
             className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${!isImage ? "bg-card text-ink shadow-sm" : "text-muted"}`}
             onClick={() => p.setMode("chat")}
           >
-            <MessageSquare size={13} /> 对话
+            <MessageSquare size={14} /> 对话
           </button>
           <button
             className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${isImage ? "bg-card text-ink shadow-sm" : "text-muted"}`}
             onClick={() => p.setMode("image")}
           >
-            <Palette size={13} /> 生图
+            <Palette size={14} /> 生图
           </button>
           {p.setVideoOpts && (
             <button
@@ -220,7 +220,7 @@ export function Composer(p: {
               onClick={() => p.setMode("video")}
               data-testid="mode-video"
             >
-              <Film size={13} /> 视频
+              <Film size={14} /> 视频
             </button>
           )}
         </div>
@@ -282,13 +282,13 @@ export function Composer(p: {
               </select>
             )}
             <Link href="/settings#video" className="chip" title="视频服务的 Key、Space 和使用说明">
-              <HelpCircle size={13} /> 说明
+              <HelpCircle size={14} /> 说明
             </Link>
           </>
         ) : isImage ? (
           <>
             <button className="chip" onClick={() => p.fileInputRef.current?.click()}>
-              <ImagePlus size={13} /> 参考图
+              <ImagePlus size={14} /> 参考图
             </button>
             <select className="chip cursor-pointer outline-none" value={p.imageOpts.size} onChange={(e) => p.setImageOpts((o) => ({ ...o, size: e.target.value }))}>
               {SIZES.map((s) => (
@@ -319,11 +319,11 @@ export function Composer(p: {
         ) : (
           <>
             <button className="chip" onClick={() => p.fileInputRef.current?.click()} title="附图片给模型识别">
-              <Paperclip size={13} /> 图片
+              <Paperclip size={14} /> 图片
             </button>
             <div className="relative">
               <button className={`chip ${p.system ? "!text-acc-ink" : ""}`} onClick={() => setPop(pop === "system" ? "" : "system")}>
-                <ScrollText size={13} /> 系统提示词{p.system ? " · 已设" : ""}
+                <ScrollText size={14} /> 系统提示词{p.system ? " · 已设" : ""}
               </button>
               {pop === "system" && (
                 <div className="card absolute bottom-full left-0 z-30 mb-2 w-[min(86vw,360px)] p-3 shadow-2xl">
@@ -359,7 +359,7 @@ export function Composer(p: {
             </div>
             <div className="relative">
               <button className="chip" onClick={() => setPop(pop === "temp" ? "" : "temp")}>
-                <Thermometer size={13} /> 温度 {p.temperature.toFixed(1)}
+                <Thermometer size={14} /> 温度 {p.temperature.toFixed(1)}
               </button>
               {pop === "temp" && (
                 <div className="card absolute bottom-full left-0 z-30 mb-2 w-56 p-3 shadow-2xl">
@@ -383,7 +383,7 @@ export function Composer(p: {
                   onClick={() => setPop(pop === "compare" ? "" : "compare")}
                   title="同一个问题让多个模型并排回答"
                 >
-                  <Columns3 size={13} /> 并排{compare.length ? ` · ${compare.length + 1} 个模型` : ""}
+                  <Columns3 size={14} /> 并排{compare.length ? ` · ${compare.length + 1} 个模型` : ""}
                 </button>
                 {pop === "compare" && (
                   <div className="card absolute bottom-full right-0 z-30 mb-2 w-[min(86vw,340px)] p-3 shadow-2xl sm:left-0 sm:right-auto">
@@ -413,7 +413,7 @@ export function Composer(p: {
                                     }
                                   >
                                     <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "border-acc bg-acc text-white" : "border-rule"}`}>
-                                      {on && <Check size={11} />}
+                                      {on && <Check size={12} />}
                                     </span>
                                     <span className="min-w-0 flex-1 truncate">{m.id}</span>
                                     {m.caps.includes("vision") && <Eye size={12} className="shrink-0 text-muted" aria-label="识图" />}
@@ -555,12 +555,12 @@ export function Composer(p: {
           className="scroll-thin max-h-60 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] leading-relaxed outline-none placeholder:text-muted"
         />
         {p.streaming ? (
-          <button className="mb-1 flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-ground" onClick={p.onStop} aria-label="停止">
+          <button className="mb-1 flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary" onClick={p.onStop} aria-label="停止">
             <Square size={14} fill="currentColor" />
           </button>
         ) : (
           <button
-            className="grad mb-1 flex h-9 w-9 items-center justify-center rounded-xl text-white shadow disabled:opacity-40"
+            className="mb-1 flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary transition-opacity hover:opacity-90 disabled:bg-rule-strong disabled:text-muted disabled:opacity-100"
             disabled={!canSend}
             onClick={p.onSend}
             aria-label="发送"

@@ -210,12 +210,12 @@ export function MessageItem({
               <ChevronDown size={12} className="shrink-0" />
             </button>
           ) : (
-            <div className="grad max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-sm">
-              {m.mode === "image" && <span className="mr-1.5 rounded bg-white/20 px-1.5 py-px text-[11px]">生图</span>}
-              {m.mode === "video" && <span className="mr-1.5 rounded bg-white/20 px-1.5 py-px text-[11px]">视频</span>}
+            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-[15px] leading-relaxed text-ink">
+              {m.mode === "image" && <span className="mr-1.5 rounded bg-card px-1.5 py-px text-[11px] text-muted">生图</span>}
+              {m.mode === "video" && <span className="mr-1.5 rounded bg-card px-1.5 py-px text-[11px] text-muted">视频</span>}
               {m.text}
               {promptDone && (
-                <button type="button" className="ml-2 align-middle text-[11px] text-white/70 hover:text-white" onClick={() => setPromptOpen(false)}>
+                <button type="button" className="ml-2 align-middle text-[11px] text-muted hover:text-ink" onClick={() => setPromptOpen(false)}>
                   收起
                 </button>
               )}
@@ -301,7 +301,7 @@ export function MessageItem({
                 {isLast && onRegenImage && (
                   <div className="mt-2">
                     <button className="btn-ghost btn-sm" onClick={onRegenImage}>
-                      <RefreshCw size={13} /> 重新生成
+                      <RefreshCw size={14} /> 重新生成
                     </button>
                   </div>
                 )}
@@ -352,7 +352,7 @@ export function MessageItem({
                   </p>
                 )}
                 <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-bad">
-                  <TriangleAlert size={15} /> {m.error.title}
+                  <TriangleAlert size={16} /> {m.error.title}
                 </div>
                 <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-ink/80">{m.error.message}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -369,13 +369,13 @@ export function MessageItem({
                   {m.mode === "video"
                     ? onRegenVideo && (
                         <button className="btn-ghost btn-sm" onClick={onRegenVideo}>
-                          <RefreshCw size={13} /> 重试
+                          <RefreshCw size={14} /> 重试
                         </button>
                       )
                     : isLast &&
                       (onRegenerate || onRegenImage) && (
                         <button className="btn-ghost btn-sm" onClick={m.mode === "image" ? onRegenImage : onRegenerate}>
-                          <RefreshCw size={13} /> 重试
+                          <RefreshCw size={14} /> 重试
                         </button>
                       )}
                 </div>
