@@ -9,8 +9,9 @@
   元数据在 `lib/rinne-assets.json` 的 `outfits.lapis`。
 - 状态映射：welcome ← 伸懒腰、guide ← 光球引路（镜像）、thinking ← 戴耳机用电脑、
   success ← 捧星庆祝、error ← 低头帧合成点头、imaging ← 光球作画、waiting ← 待机。
-  每段视频裁到人物、统一 20fps、末尾交叉淡回首帧；静态图取视频首帧，
-  视频与静态图切换无缝（和棱音同一套机制）。
+  每段视频裁到人物、统一 20fps、末尾交叉淡回首帧且最后一帧与首帧完全一致；
+  静态图取视频首帧，视频与静态图切换无缝（和棱音同一套机制）。欢迎/成功/生图
+  三段动作要播完整段才回到起始姿势，所以整段 1.5 倍速播放而不是中途截断。
 - Lapis 是半身构图：`rinne-assets.json` 里用 `k=1` 标记整张入画（棱音是全身取上半身），
   舞台高度在 `rinne.css` 里按 `data-outfit="lapis"` 单独收小；她不参与棱音的舞台宽度计算，
   换回棱音时舞台不变宽。
@@ -29,3 +30,13 @@
   无缝、几乎无冻结帧，所以没有为了统一帧率去重编码它们（重编码只会损失画质）；
   帧率 16/20/24 混排是原素材的既有状态，播放端无感知差异。
 - 视频元素加了 `disablePictureInPicture`，避免误触画中画把透明人物弹出去。
+
+## 数据库改用 PostgreSQL
+
+- 驱动从 `mysql2` 换成 `pg`，连接层改名 `lib/server/db.ts`；SQL 方言同步迁移：
+  `ON DUPLICATE KEY UPDATE` → `ON CONFLICT DO UPDATE`、`JSON_EXTRACT` → `jsonb` 操作符、
+  `LENGTH` → `octet_length`、容量统计改查 `pg_class`、清理后 `VACUUM ANALYZE`。
+- `DATABASE_URL` 现在填 PostgreSQL 连接串（Aiven / Neon / Supabase 均可，优先连接池地址）；
+  `DATABASE_CA_CERT` 逻辑不变。`mysql2` 依赖保留，只给迁移脚本用。
+- 旧 MySQL 数据用 `scripts/migrate-mysql-to-postgres.mjs` 搬（支持 `--dry-run` / `--overwrite`），
+  六张表原样复制含图片二进制，自增序列自动对齐。

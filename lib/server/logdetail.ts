@@ -1,6 +1,6 @@
 import "server-only";
 import { kv, P, storageKind } from "./kv";
-import { q, T } from "./mysql";
+import { q, T } from "./db";
 import type { LogDetail } from "../types";
 
 /**
@@ -114,8 +114,8 @@ export function packResponseBody(raw: string, cut: boolean): string {
 
 export async function saveDetail(d: LogDetail) {
   const v = JSON.stringify(d);
-  if (storageKind() === "mysql") {
-    await q(`INSERT INTO ${T.logd} (id, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`, [d.id, v]);
+  if (storageKind() === "postgres") {
+    await q(`INSERT INTO ${T.logd} (id, v) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET v = EXCLUDED.v`, [d.id, v]);
     // 只留最新 500 条左右：和日志列表一样，大约每 16 次写入修剪一次，省掉每次请求一条 DELETE
     if (Math.random() < 1 / 16) await q(
       `DELETE FROM ${T.logd} WHERE seq < (SELECT s FROM (SELECT seq s FROM ${T.logd} ORDER BY seq DESC LIMIT 1 OFFSET ${DETAIL_LIMIT - 1}) x)`,
@@ -129,7 +129,7 @@ export async function saveDetail(d: LogDetail) {
 }
 
 export async function getDetail(id: string): Promise<LogDetail | null> {
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     const rows = await q<{ v: string }[]>(`SELECT v FROM ${T.logd} WHERE id = ?`, [id]);
     return rows[0] ? (JSON.parse(rows[0].v) as LogDetail) : null;
   }
@@ -137,12 +137,12 @@ export async function getDetail(id: string): Promise<LogDetail | null> {
 }
 
 export async function clearDetails() {
-  if (storageKind() === "mysql") await q(`DELETE FROM ${T.logd}`);
+  if (storageKind() === "postgres") await q(`DELETE FROM ${T.logd}`);
   else await kv().del(LOCAL_KEY);
 }
 
 export async function countDetails(): Promise<number> {
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     const rows = await q<{ c: number }[]>(`SELECT COUNT(*) c FROM ${T.logd}`);
     return Number(rows[0]?.c || 0);
   }

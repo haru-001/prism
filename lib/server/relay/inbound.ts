@@ -28,7 +28,7 @@ import {
 import { buildCatalog, inlineImages, logFailure, withFailover, withLogging, type FailoverError } from "./router";
 import { readSSE, SSE_HEADERS, streamFrom } from "./sse";
 import { familyOf, type Target } from "./target";
-import { isDbDown, type DbDownError } from "../mysql";
+import { isDbDown, type DbDownError } from "../db";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -156,7 +156,7 @@ async function rawJSON(res: Response, source: Source, done: (u?: IUsage) => Prom
 }
 
 /**
- * 数据库不可用（Aiven 免费档被关机等）时按各家格式返回 503，带 Retry-After，客户端能看懂、会自动重试的也会重试。
+ * 数据库不可用（免费档被暂停等）时按各家格式返回 503，带 Retry-After，客户端能看懂、会自动重试的也会重试。
  */
 function dbDownError(source: Source, e: DbDownError) {
   const msg =
@@ -164,7 +164,7 @@ function dbDownError(source: Source, e: DbDownError) {
       ? `Prism 的数据库配置有问题，暂时无法服务：${e.message}`
       : e.kind === "busy"
         ? "Prism 的数据库连接数满了，请稍后重试（database busy）"
-        : "Prism 的数据库睡着了（可能是 Aiven 免费档长时间没用被关机），请站长到 Aiven 控制台点 Power on 后重试（database unavailable）";
+        : "Prism 的数据库睡着了（可能是免费档长时间没用被暂停），请站长到服务商控制台恢复服务后重试（database unavailable）";
   const r = source === "claude" ? claudeError(503, msg) : source === "gemini" ? geminiError(503, msg) : openaiError(503, msg, "database_unavailable");
   r.headers.set("Retry-After", "30");
   return r;

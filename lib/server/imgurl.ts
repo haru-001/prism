@@ -3,8 +3,8 @@ import { hmac, safeEqual } from "./crypto";
 import type { Conversation, GalleryItem } from "../types";
 
 /**
- * 浏览器看到的图片一律是本站地址 /api/files/...，由服务端去读 MySQL / Blob / 外链再转发：
- * - /api/files/{id}.{ext}          存在 MySQL（或本地 .data）里的图
+ * 浏览器看到的图片一律是本站地址 /api/files/...，由服务端去读 PostgreSQL / Blob / 外链再转发：
+ * - /api/files/{id}.{ext}          存在 PostgreSQL（或本地 .data）里的图
  * - /api/files/b/{pathname}        私有 Blob 里的图
  * - /api/files/bp/{host}/{path}    公开 Blob 里的图（服务端去读，浏览器不直连 *.public.blob.vercel-storage.com）
  * - /api/files/ext?u={原地址}      其他外链（旧数据里的上游临时链接、模型回答里的图片），服务端代为下载

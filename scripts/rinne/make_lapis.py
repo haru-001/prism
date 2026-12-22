@@ -14,7 +14,8 @@
   error ← idle 低头帧 + 立绘动作合成（点头致歉，没有现成视频）
   imaging ← making 前半段（光球作画） waiting ← idle（待机眨眼）
 
-每段视频都裁到人物、统一 20fps、末尾 0.4 秒交叉淡回首帧，播完换回静态图不跳；
+每段视频都裁到人物、统一 20fps、末尾 0.5 秒交叉淡回首帧（最后一帧与首帧完全一致），
+播完换回静态图不跳；动作幅度大的整段加速播放，不中途截断；
 静态立绘取视频首帧，所以视频开始播放时也无缝。立绘按项目约定出 430/860 两档
 WebP + AVIF、64/128 头像、衣柜缩略图和六张功能页页首像，哈希写进 lib/rinne-assets.json。
 Lapis 是半身构图，画布比例比棱音宽，assets 里用 k=1 标记「整张就是半身」，
@@ -46,12 +47,12 @@ WARDROBE = os.path.join(ROOT, "public/img/rinne/wardrobe")
 
 # mood -> (源视频关键词, 裁剪框 (x0,y0,x1,y1), 是否镜像, 起止帧 (24fps 源), 头中心 x（源坐标）, 连接点 (hx,hy))
 MOODS = {
-    "welcome": ("waking", (55, 0, 415, 480), False, (0, 72), 260, (0.18, 0.30)),
+    "welcome": ("waking", (55, 0, 415, 480), False, (0, 120), 260, (0.18, 0.30)),
     "guide": ("making_something", (95, 0, 415, 300), True, (48, 120), 240, (0.15, 0.45)),
     "thinking": ("working", (65, 20, 425, 380), False, (12, 96), 225, (0.20, 0.55)),
-    "success": ("milestone_level_up", (45, 0, 445, 480), False, (0, 72), 235, (0.20, 0.45)),
+    "success": ("milestone_level_up", (45, 0, 445, 480), False, (0, 120), 235, (0.20, 0.45)),
     "error": ("idle", (65, 15, 405, 475), False, (100, 101), 245, (0.20, 0.40)),
-    "imaging": ("making_something", (95, 0, 415, 300), False, (0, 72), 240, (0.20, 0.45)),
+    "imaging": ("making_something", (95, 0, 415, 300), False, (0, 120), 240, (0.20, 0.45)),
     "waiting": ("idle", (65, 15, 405, 475), False, (0, 84), 245, (0.20, 0.40)),
 }
 CLIP_OF = {
@@ -63,6 +64,9 @@ CLIP_OF = {
     "imaging": "imaging-work",
     "waiting": "idle-blink",
 }
+# 整段动作要播完才回到起始姿势（中途截断末尾姿势和首帧差太多，淡回会出重影），
+# 这几段加速播放把时长压回 3 秒多
+SPEED = {"welcome": 1.5, "success": 1.5, "imaging": 1.5}
 # 功能页页首像用哪个状态的立绘
 PAGES = {"gallery": "success", "channels": "guide", "usage": "thinking",
          "tokens": "waiting", "logs": "thinking", "settings": "welcome"}
@@ -103,17 +107,18 @@ def unpremul(p):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def clip_frames(frames, box, flip, start, end):
-    """裁剪/镜像，24fps 抽到 20fps，末尾交叉淡回首帧（预乘 alpha 下混合，不出白边）。"""
+def clip_frames(frames, box, flip, start, end, speed=1.0):
+    """裁剪/镜像，24fps 抽到 20fps（speed>1 时加速），末尾交叉淡回首帧且最后一帧与首帧完全一致。"""
     x0, y0, x1, y1 = box
     sel = frames[start:end, y0:y1, x0:x1]
     if flip:
         sel = sel[:, :, ::-1]
-    idx = [round(i * 24 / 20) for i in range(max(1, int(len(sel) * 20 / 24)))]
+    step = 24 / 20 * speed
+    idx = [min(len(sel) - 1, round(i * step)) for i in range(max(1, int(len(sel) / step)))]
     out = [premul(sel[i]) for i in idx]
-    fade = min(8, len(out) // 4)
+    fade = min(10, len(out) // 4)
     for j in range(fade):
-        t = (j + 1) / (fade + 1)
+        t = (j + 1) / fade
         out[-fade + j] = out[-fade + j] * (1 - t) + out[0] * t
     return [unpremul(f) for f in out]
 
@@ -196,7 +201,7 @@ def main():
     for mood, (key, box, flip, (start, end), head_x, (hx, hy)) in MOODS.items():
         if key not in cache:
             cache[key] = decode(find_src(src_dir, key))
-        frames = clip_frames(cache[key], box, flip, start, end)
+        frames = clip_frames(cache[key], box, flip, start, end, SPEED.get(mood, 1.0))
         still = Image.fromarray(frames[0], "RGBA")
         stills[mood] = still
         x0, y0, x1, y1 = box

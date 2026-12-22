@@ -1,4 +1,4 @@
-import { pingDb } from "@/lib/server/mysql";
+import { pingDb } from "@/lib/server/db";
 import { env } from "@/lib/server/env";
 
 export const runtime = "nodejs";
@@ -12,7 +12,7 @@ export async function GET() {
   const headers = { "Cache-Control": "no-store" };
   if (!env.databaseUrl) return Response.json({ ok: true, storage: "file" }, { headers });
   const r = await pingDb();
-  if (r.ok) return Response.json({ ok: true, storage: "mysql", ms: r.ms }, { headers });
+  if (r.ok) return Response.json({ ok: true, storage: "postgres", ms: r.ms }, { headers });
   const kind = (r.error as { kind?: string }).kind || "down";
   return Response.json({ ok: false, kind }, { status: 503, headers: { ...headers, "Retry-After": "30" } });
 }

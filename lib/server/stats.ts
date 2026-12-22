@@ -1,12 +1,12 @@
 import "server-only";
 import { kv, P, storageKind } from "./kv";
-import { q, T } from "./mysql";
+import { q, T } from "./db";
 import type { LogEntry, PriceRule, Pricing } from "../types";
 
 /**
  * 用量统计：按「天 × 模型 × 渠道 × 令牌」聚合。
  * - 写入跟日志一起在响应发出之后异步进行，不占请求时间
- * - MySQL 里用 INSERT ... ON DUPLICATE KEY UPDATE 原子累加，一条请求一条 SQL
+ * - PostgreSQL 里用 INSERT ... ON CONFLICT DO UPDATE 原子累加，一条请求一条 SQL
  * - 金额不存库，查询时按当前单价估算：改了单价，历史花费也跟着重算
  * - 只留最近 400 天
  */
@@ -47,10 +47,10 @@ export async function recordUsage(e: Pick<LogEntry, "at" | "model" | "channel" |
     outTok: Math.max(0, Math.round(e.outTokens || 0)),
   };
   bumpTokenCache(row);
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     await q(
       `INSERT INTO ${T.usage} (day, model, channel, token, requests, fails, in_tok, out_tok) VALUES (?, ?, ?, ?, 1, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE requests = requests + 1, fails = fails + VALUES(fails), in_tok = in_tok + VALUES(in_tok), out_tok = out_tok + VALUES(out_tok)`,
+       ON CONFLICT (day, model, channel, token) DO UPDATE SET requests = ${T.usage}.requests + 1, fails = ${T.usage}.fails + EXCLUDED.fails, in_tok = ${T.usage}.in_tok + EXCLUDED.in_tok, out_tok = ${T.usage}.out_tok + EXCLUDED.out_tok`,
       [row.day, row.model, row.channel, row.token, row.fails, row.inTok, row.outTok],
     );
     if (Math.random() < 0.01) await q(`DELETE FROM ${T.usage} WHERE day < ?`, [dayOf(Date.now() - KEEP_DAYS * 86400e3)]).catch(() => {});
@@ -64,7 +64,7 @@ export async function recordUsage(e: Pick<LogEntry, "at" | "model" | "channel" |
 /** 读最近 days 天（含今天）的聚合行 */
 export async function readUsage(days: number): Promise<UsageRow[]> {
   const from = dayOf(Date.now() - (days - 1) * 86400e3);
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     const rows = await q<{ day: string; model: string; channel: string; token: string; requests: number; fails: number; in_tok: number | string; out_tok: number | string }[]>(
       `SELECT day, model, channel, token, requests, fails, in_tok, out_tok FROM ${T.usage} WHERE day >= ?`,
       [from],
@@ -77,7 +77,7 @@ export async function readUsage(days: number): Promise<UsageRow[]> {
 
 export async function clearUsage() {
   tokenCache.clear();
-  if (storageKind() === "mysql") await q(`DELETE FROM ${T.usage}`);
+  if (storageKind() === "postgres") await q(`DELETE FROM ${T.usage}`);
   else await kv().del(LOCAL_KEY);
 }
 
@@ -206,7 +206,7 @@ async function loadTokenRows(tokenId: string): Promise<Map<string, UsageRow>> {
     const cur = rows.get(r.model) || { ...r, requests: 0, fails: 0, inTok: 0, outTok: 0 };
     rows.set(r.model, { ...cur, requests: cur.requests + r.requests, fails: cur.fails + r.fails, inTok: cur.inTok + r.inTok, outTok: cur.outTok + r.outTok });
   };
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     const res = await q<{ model: string; requests: number | string; fails: number | string; in_tok: number | string; out_tok: number | string }[]>(
       `SELECT model, SUM(requests) requests, SUM(fails) fails, SUM(in_tok) in_tok, SUM(out_tok) out_tok FROM ${T.usage} WHERE token = ? GROUP BY model`,
       [tokenId],
@@ -238,7 +238,7 @@ export async function tokenUsage(tokenId: string, opts?: { fresh?: boolean }): P
 /** 重置某个令牌的已用额度：把它的历史行改归到一个归档 id 下（统计里还能看到，只是不算额度了） */
 export async function resetTokenUsage(tokenId: string) {
   const archived = clip(`${tokenId}~${Date.now().toString(36)}`, 64);
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     await q(`UPDATE ${T.usage} SET token = ? WHERE token = ?`, [archived, tokenId]);
   } else {
     const all = await kv().hgetall<UsageRow>(LOCAL_KEY);

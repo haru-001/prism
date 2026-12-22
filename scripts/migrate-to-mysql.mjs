@@ -30,7 +30,7 @@ const PREFIX = "prism:";
 const LISTS = new Set(["prism:logs", "prism:gallery"]);
 const HASHES = new Set(["prism:conv:meta"]);
 
-// 和 lib/server/mysql.ts 里的 SCHEMA 保持一致
+// 旧版 MySQL 表结构（现在网站用 PostgreSQL，这个脚本只作 Upstash → MySQL 的中间步）
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS prism_kv (
     k VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,

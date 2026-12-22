@@ -9,15 +9,15 @@ export const env = {
   accessPassword: process.env.ACCESS_PASSWORD || "",
   apiToken: process.env.PRISM_API_TOKEN || "",
   secret: process.env.PRISM_SECRET || "",
-  // Aiven for MySQL 的 Service URI：mysql://avnadmin:密码@主机:端口/defaultdb?ssl-mode=REQUIRED
-  databaseUrl: (process.env.DATABASE_URL || process.env.MYSQL_URL || "").trim(),
-  // Aiven 控制台里下载的 CA 证书（整段 PEM 或其 base64）；本地也可以用 DATABASE_CA_FILE 指向文件
+  // PostgreSQL 连接串：postgres://用户:密码@主机:端口/库名?sslmode=require（Aiven/Neon/Supabase 均可）
+  databaseUrl: (process.env.DATABASE_URL || process.env.POSTGRES_URL || "").trim(),
+  // 服务商控制台里下载的 CA 证书（整段 PEM 或其 base64）；本地也可以用 DATABASE_CA_FILE 指向文件
   databaseCa: process.env.DATABASE_CA_CERT || "",
   databaseCaFile: process.env.DATABASE_CA_FILE || "",
   dbPoolSize: Math.min(10, num(process.env.DB_POOL_SIZE, 3)),
   /** 渠道、设置、登录态等配置在实例内存里缓存的秒数；0 表示不缓存 */
   cacheTtlMs: (process.env.PRISM_CACHE_TTL && Number.isFinite(Number(process.env.PRISM_CACHE_TTL)) ? Math.max(0, Number(process.env.PRISM_CACHE_TTL)) : 30) * 1000,
-  // 没接 Blob、图片存进 MySQL 时：单张上限（KB）和总量上限（MB），超出总量就删最早的
+  // 没接 Blob、图片存进 PostgreSQL 时：单张上限（KB）和总量上限（MB），超出总量就删最早的
   imageMaxKB: num(process.env.DB_IMAGE_MAX_KB, 800),
   imagesMaxMB: num(process.env.DB_IMAGES_MAX_MB, 300),
   blobToken: process.env.BLOB_READ_WRITE_TOKEN || "",

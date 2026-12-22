@@ -23,7 +23,7 @@ export function SetupProblems({ problems }: { problems: string[] }) {
           )}
           {problems.includes("DATABASE") && (
             <li className="rounded-xl border border-rule p-3">
-              <b>DATABASE_URL</b>：在 Aiven 上开一个免费的 MySQL，把服务概览页里的 Service URI 填进来（形如 mysql://avnadmin:密码@主机:端口/defaultdb?ssl-mode=REQUIRED）。再把同一页能下载的 CA 证书整段填进 <b>DATABASE_CA_CERT</b>。
+              <b>DATABASE_URL</b>：准备一个 PostgreSQL（Aiven / Neon / Supabase 免费档都可以），把连接串填进来（形如 postgres://用户:密码@主机:端口/库名?sslmode=require）。Aiven 还需要把 CA 证书填到 <b>DATABASE_CA_CERT</b>。
             </li>
           )}
         </ul>

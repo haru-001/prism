@@ -10,7 +10,7 @@ import type { LibManifest } from "../../prompts/types";
  * 本地提示词库（水仙的AI提示词 + 可选的 R18 库）：
  * - 随代码发布一份内置数据：水仙库在 public/prompt-lib/sx/<版本>/（静态文件，CDN 直出），
  *   R18 库在 data/prompt-lib/（不放 public，经 /api/prompt-lib/ 登录后才能读）
- * - 「数据更新」从 GitHub 拉最新数据，完整生成、全部存好之后才切换版本；存在数据库（MySQL）或 .data/prompt-lib（本地）
+ * - 「数据更新」从 GitHub 拉最新数据，完整生成、全部存好之后才切换版本；存在数据库（PostgreSQL）或 .data/prompt-lib（本地）
  * - 所有数据文件带版本号，浏览器缓存一年，二次打开不再请求
  */
 
@@ -73,14 +73,14 @@ export async function getLibManifest(): Promise<LibManifest> {
 
 // ===== 文件存取 =====
 async function putFile(ver: string, name: string, buf: Buffer) {
-  if (storageKind() === "mysql") return kv().set(fileKey(ver, name), buf.toString("base64"));
+  if (storageKind() === "postgres") return kv().set(fileKey(ver, name), buf.toString("base64"));
   const d = path.join(localDir(), ver);
   await fs.mkdir(d, { recursive: true });
   await fs.writeFile(path.join(d, name + ".json.gz"), buf);
 }
 export async function readSyncedFile(ver: string, name: string): Promise<Buffer | null> {
   if (!/^[0-9a-f]{6,40}$/.test(ver) || !/^(index|py|p\d{1,3})$/.test(name)) return null;
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     const b64 = await kv().get<string>(fileKey(ver, name));
     return b64 ? Buffer.from(b64, "base64") : null;
   }
@@ -91,7 +91,7 @@ export async function readSyncedFile(ver: string, name: string): Promise<Buffer 
   }
 }
 async function dropVersion(ver: string, names: string[]) {
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     for (const n of names) await kv().del(fileKey(ver, n)).catch(() => {});
     return;
   }

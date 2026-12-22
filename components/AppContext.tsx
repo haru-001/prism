@@ -8,7 +8,7 @@ import { callName } from "@/lib/copy";
 export interface Flags {
   envPassword: boolean;
   envToken: boolean;
-  storage: "mysql" | "local";
+  storage: "postgres" | "local";
   blob: boolean;
   problems: string[];
 }
@@ -21,7 +21,7 @@ export interface Boot {
   /** 提示词预设（新建会话时选用） */
   presets: Preset[];
   flags: Flags;
-  /** 数据库容量快照（没用 MySQL 时为 null） */
+  /** 数据库容量快照（没用 PostgreSQL 时为 null） */
   db?: { usedBytes: number; quotaBytes: number; at: number; ratio: number; warnRatio: number } | null;
 }
 

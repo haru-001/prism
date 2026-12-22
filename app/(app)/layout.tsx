@@ -9,7 +9,7 @@ import { Toaster } from "@/components/ui";
 import { SetupProblems } from "@/components/SetupProblems";
 import { DbSleeping } from "@/components/DbLazy";
 import { DbQuotaGate } from "@/components/DbQuotaGate";
-import { isDbDown } from "@/lib/server/mysql";
+import { isDbDown } from "@/lib/server/db";
 import { refreshDbSnapshotLater } from "@/lib/server/dbstats";
 import { cookies } from "next/headers";
 import { RINNE_COOKIE, parsePrefs } from "@/lib/rinne";
@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // 缓存里显示没走完引导时，直接读库确认一次（可能刚在别的实例上走完）
     else if (!ob.completed) ob = (await loadBoot({ fresh: true })).onboarding;
   } catch (e) {
-    // 数据库连不上（比如 Aiven 免费档被关机）：显示「数据库睡着了」，不白屏
+    // 数据库连不上（比如免费档被暂停）：显示「数据库睡着了」，不白屏
     if (isDbDown(e)) return <DbSleeping kind={e.kind} />;
     throw e;
   }

@@ -206,20 +206,20 @@ export default function SettingsPage() {
           <ul className="space-y-1.5 text-sm">
             <li>
               <span className="text-muted">数据：</span>
-              {flags.storage === "mysql" ? "MySQL 数据库（Aiven）" : "本地文件 .data/kv.json（仅适合本地开发）"}
+              {flags.storage === "postgres" ? "PostgreSQL 数据库" : "本地文件 .data/kv.json（仅适合本地开发）"}
             </li>
             <li>
               <span className="text-muted">图片：</span>
               {flags.blob
                 ? "Vercel Blob"
-                : flags.storage === "mysql"
-                  ? "压缩后存在 MySQL 里，超过总量上限会自动删掉最早的图（接上 Vercel Blob 就没有这个限制）"
+                : flags.storage === "postgres"
+                  ? "压缩后存在 PostgreSQL 里，超过总量上限会自动删掉最早的图（接上 Vercel Blob 就没有这个限制）"
                   : "存在本地文件里"}
             </li>
           </ul>
         </Section>
 
-        <Section id="db" title="数据库容量" sub="Aiven 免费 MySQL 一共 1GB。打开这一页时量一次，可以按类型和时间清理旧数据">
+        <Section id="db" title="数据库容量" sub="额度按 DB_QUOTA_MB 计算（默认 1GB）。打开这一页时量一次，可以按类型和时间清理旧数据">
           <DbPanel />
         </Section>
 

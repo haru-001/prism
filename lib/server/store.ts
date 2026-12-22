@@ -160,7 +160,7 @@ export async function listGallery(): Promise<GalleryItem[]> {
   ]);
   const hidden = new Set(hiddenArr || []);
   const visible = localizeGallery(arr.filter((x) => !hidden.has(x.id)));
-  // 图片存在 MySQL 里时，超出总量上限的旧图会被清理，图库里不再显示它们
+  // 图片存在数据库里时，超出总量上限的旧图会被清理，图库里不再显示它们
   if (!alive) return visible;
   return visible.filter((x) => {
     const id = localFileId(x.url);

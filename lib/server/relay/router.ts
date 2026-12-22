@@ -8,7 +8,7 @@ import type { ReqCtx } from "./capture";
 import { resolveImage } from "../files";
 import { RelayError, toRelayError } from "./errors";
 import { makeTarget, type Target } from "./target";
-import { isDbDown } from "../mysql";
+import { isDbDown } from "../db";
 
 export const TIMEOUT_STREAK_LIMIT = 3;
 

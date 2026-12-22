@@ -32,7 +32,7 @@
 | `generativelanguage.googleapis.com` | Gemini 渠道的默认 Base URL | 同上 | 同上 |
 | `你的资源名.openai.azure.com` | Azure OpenAI 渠道的地址模板（要换成真实资源名，不换会被拒绝保存） | 同上 | `lib/models.ts`、`app/api/channels/route.ts` |
 | 你自己填的中转站地址 | OpenAI 兼容渠道 | 同上 | `lib/server/relay/` |
-| `*.aivencloud.com` | Aiven MySQL（`DATABASE_URL`） | 只有服务端用 `mysql2` 连接 | `lib/server/mysql.ts` |
+| 数据库主机（`*.aivencloud.com` / `*.neon.tech` / `*.supabase.co` 等） | PostgreSQL（`DATABASE_URL`） | 只有服务端用 `pg` 连接 | `lib/server/db.ts` |
 | Vercel Blob 接口 | 存图（`put`）、读私有 Blob（`get`） | 只有服务端通过 `@vercel/blob` 调用，浏览器不直接上传到 Blob（聊天里上传的图先发到本站 `/api/upload`） | `lib/server/files.ts` |
 | `*.public.blob.vercel-storage.com` | 服务端转发公开 Blob 的图片 | 见上一节 | `lib/server/files.ts` |
 | 上游临时图片链接、回答里的外链图片 | 服务端下载或转发 | 见上一节 | `lib/server/files.ts` |

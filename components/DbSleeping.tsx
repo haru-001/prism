@@ -62,11 +62,7 @@ export function DbSleeping({ kind = "down", overlay = false, onClose }: { kind?:
         <button type="button" className="btn-primary" onClick={retry} disabled={busy} data-testid="db-retry">
           {busy ? t.retrying : t.retry}
         </button>
-        {cur !== "busy" && (
-          <a className="btn-ghost" href="https://console.aiven.io/" target="_blank" rel="noreferrer">
-            {t.console}
-          </a>
-        )}
+        {/* 服务商不固定（Aiven/Neon/Supabase…），不放写死的控制台链接，步骤里说明去哪找 */}
       </div>
       {msg && (
         <p className="mt-3 text-sm text-muted" data-testid="db-retry-msg">

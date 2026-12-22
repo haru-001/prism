@@ -4,7 +4,7 @@ import { setupProblems } from "@/lib/server/env";
 import { SetupProblems } from "@/components/SetupProblems";
 import { LoginForm } from "@/components/LoginForm";
 import { DbSleeping } from "@/components/DbLazy";
-import { isDbDown } from "@/lib/server/mysql";
+import { isDbDown } from "@/lib/server/db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "登录 · Prism" };

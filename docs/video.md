@@ -79,7 +79,7 @@ CogVideoX-Flash 是免费模型，不需要充值。并发数和你在智谱的�
 ## 五、为什么国内也能用
 
 - 调用 Hugging Face 和智谱的是部署在 Vercel 上的 **Prism 服务端**，不是你的浏览器。你的电脑只需要能打开 Prism 自己的域名。
-- 生成好的视频由服务端下载、转存到本站（接了 Vercel Blob 存 Blob，没接存 MySQL），浏览器播放的是 `/api/files/…mp4?s=签名` 这样的本站地址，支持拖动进度条（Range 请求），iPhone / Safari 也能播。
+- 生成好的视频由服务端下载、转存到本站（接了 Vercel Blob 存 Blob，没接存 PostgreSQL），浏览器播放的是 `/api/files/…mp4?s=签名` 这样的本站地址，支持拖动进度条（Range 请求），iPhone / Safari 也能播。
 - 视频太大没能转存时，会给一个经本站转发的地址 `/api/files/vext?u=原地址&s=签名`，浏览器同样只访问本站。这种链接依赖服务商的临时文件，过一段时间会失效，界面上会提醒你尽快下载。
 - 服务端只会请求这几个域名：`huggingface.co`（MCP 和 Space 信息）、`*.hf.space`（上传参考图、下载视频）、`open.bigmodel.cn`（智谱接口）、`*.bigmodel.cn`（智谱的视频和封面）。下载时拦截内网和保留地址，重定向的每一跳都检查。
 
@@ -92,7 +92,7 @@ Vercel 函数有最长执行时间（Hobby 套餐 300 秒，Pro 默认也是 300
   - 智谱：提交很快，直接在这个请求里交给智谱，拿回智谱的任务 id。
 - `GET /api/video/{id}`：前端每 2.5–4 秒问一次。智谱的任务在这里顺便去问一次智谱（最多 2.5 秒一次），成功就下载视频和封面转存。Hugging Face 的任务超过 320 秒还没结果，说明那次函数已经被掐断，按超时处理。
 - 完成或失败时，结果同时写回对话里那条消息、图库和请求日志（来源「聊天页视频」）。
-- 视频大小上限：接 Blob 时 20MB，存 MySQL 时 15MB（`prism_files.data` 是 MEDIUMBLOB）。存进 MySQL 的视频和图片共用 `DB_IMAGES_MAX_MB` 的总量上限，超出后从最早的开始清理。
+- 视频大小上限：接 Blob 时 20MB，存数据库时 15MB。存进数据库的视频和图片共用 `DB_IMAGES_MAX_MB` 的总量上限，超出后从最早的开始清理。
 
 相关代码：`lib/video.ts`（预设和类型）、`lib/server/video/`（MCP 客户端、智谱、任务）、`app/api/video/`（接口）、`components/chat/VideoMessage.tsx`（聊天里的视频消息）、`components/VideoPanel.tsx`（设置面板）、`lib/rinne-lines.ts`（棱音的视频台词）。
 

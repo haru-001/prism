@@ -11,7 +11,7 @@ import { fmtBytes, fmtPct } from "@/lib/client/format";
 
 type Cat = { key: string; name: string; bytes: number; count: number; oldest: number | null };
 type Usage = {
-  storage: "mysql" | "local";
+  storage: "postgres" | "local";
   usedBytes: number;
   quotaBytes: number;
   at: number;
@@ -53,7 +53,7 @@ export function DbPanel() {
     try {
       const r = await api<Usage>("/api/db/usage");
       setU(r);
-      if (r.storage === "mysql") patchBoot((b) => ({ ...b, db: { usedBytes: r.usedBytes, quotaBytes: r.quotaBytes, at: r.at, ratio: r.ratio, warnRatio: r.warnRatio } }));
+      if (r.storage === "postgres") patchBoot((b) => ({ ...b, db: { usedBytes: r.usedBytes, quotaBytes: r.quotaBytes, at: r.at, ratio: r.ratio, warnRatio: r.warnRatio } }));
     } catch (e) {
       setErr((e as Error).message);
     } finally {

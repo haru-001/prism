@@ -66,7 +66,7 @@
 没有改：`components/rinne/*`、`lib/rinne.ts`、`scripts/rinne/*`、`public/img/rinne/*`、`AppContext` 的 updateSettings、`store.ts` 的 saveSettings。
 
 ## 同步数据存在哪里
-- 用 MySQL 时：每个分块按 base64 存成 `prism_kv` 里的一行（`prism:plib:f:<版本>:<文件>`），共约 6MB；清单在 `prism:plib:manifest`。切换到新版本后，旧版本会删掉。
+- 用 PostgreSQL 时：每个分块按 base64 存成 `prism_kv` 里的一行（`prism:plib:f:<版本>:<文件>`），共约 6MB；清单在 `prism:plib:manifest`。切换到新版本后，旧版本会删掉。
 - 本地开发（没有 DATABASE_URL）时：存在 `.data/prompt-lib/<版本>/`。
 - 服务器连 GitHub 慢时可以设置 `PROMPT_LIB_GITHUB_PROXY`（例如 `https://ghproxy.net/`）。示例图的尺寸（用来给出建议比例）来自上游站点的 `list.part*.json`，拿不到时只是没有建议比例，不影响同步。
 

@@ -6,7 +6,7 @@ import { callName } from "@/lib/copy";
 import { SetupProblems } from "@/components/SetupProblems";
 import { Onboarding } from "@/components/Onboarding";
 import { DbSleeping } from "@/components/DbLazy";
-import { isDbDown } from "@/lib/server/mysql";
+import { isDbDown } from "@/lib/server/db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "欢迎来到 Prism" };

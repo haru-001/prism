@@ -1,5 +1,5 @@
 import "server-only";
-import { isDbDown, type DbDownError } from "./mysql";
+import { isDbDown, type DbDownError } from "./db";
 
 /** 前端识别用的错误码：收到就弹出「数据库睡着了」的提示 */
 export function dbDownCode(e: DbDownError) {

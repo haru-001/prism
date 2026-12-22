@@ -3,8 +3,7 @@ import { put } from "@vercel/blob";
 import { env } from "./env";
 import { kv, P, storageKind } from "./kv";
 import { randomId } from "./crypto";
-import { q, T } from "./mysql";
-import type { RowDataPacket } from "mysql2/promise";
+import { q, T, type Row } from "./db";
 import { lookup } from "node:dns/promises";
 import net from "node:net";
 import { BLOB_PUBLIC_HOST, FILES, localImageUrl, localVideoUrl, verifyImgSig } from "./imgurl";
@@ -22,7 +21,7 @@ const EXT: Record<string, string> = {
 /**
  * 保存图片，返回可以直接放进 <img src> 的本站地址（带签名，见 imgurl.ts）：
  * - 配了 Vercel Blob：存 Blob（公开或私有都一样，浏览器只看到 /api/files/b/... 或 /api/files/bp/...）
- * - 用 MySQL（Aiven）：压缩后存进 prism_files 表，总量超过 DB_IMAGES_MAX_MB 时删掉最早的图
+ * - 用 PostgreSQL：压缩后存进 prism_files 表，总量超过 DB_IMAGES_MAX_MB 时删掉最早的图
  * - 本地开发：存进 .data/kv.json
  * 都由 /api/files/[...path] 在服务端读取后输出，浏览器不会直连任何外部域名。
  */
@@ -70,7 +69,7 @@ async function saveFileRaw(buf: Buffer, mime: string, folder: string): Promise<s
     await put(pathname, buf, { access: "private", contentType: mime, token: env.blobToken });
     return `/api/files/b/${encodeURIComponent(pathname)}`;
   }
-  if (storageKind() === "mysql") {
+  if (storageKind() === "postgres") {
     const f = await shrinkForDb(buf, mime);
     await q(`INSERT INTO ${T.files} (id, mime, size, data, created_at) VALUES (?, ?, ?, ?, ?)`, [id, f.mime, f.buf.length, f.buf, Date.now()]);
     await evictOldFiles().catch((e) => console.error("[prism] 清理旧图片失败", e));
@@ -117,11 +116,11 @@ export async function shrinkForDb(buf: Buffer, mime: string): Promise<{ buf: Buf
 /** 图片总量超过 DB_IMAGES_MAX_MB 时，从最早的开始删，删到上限的 90% */
 export async function evictOldFiles() {
   const cap = env.imagesMaxMB * 1024 * 1024;
-  const [{ total }] = await q<RowDataPacket[]>(`SELECT COALESCE(SUM(size), 0) AS total FROM ${T.files}`);
+  const [{ total }] = await q<Row[]>(`SELECT COALESCE(SUM(size), 0) AS total FROM ${T.files}`);
   let over = Number(total) - cap;
   if (over <= 0) return 0;
   over += cap * 0.1;
-  const rows = await q<RowDataPacket[]>(`SELECT id, size FROM ${T.files} ORDER BY created_at ASC LIMIT 500`);
+  const rows = await q<Row[]>(`SELECT id, size FROM ${T.files} ORDER BY created_at ASC LIMIT 500`);
   const ids: string[] = [];
   for (const r of rows) {
     if (over <= 0) break;
@@ -141,21 +140,21 @@ export function localFileId(url: string): string | null {
   return url.slice(FILES.length).split(/[.?]/)[0] || null;
 }
 
-/** 在 MySQL 里还存在的图片 id（被清理掉的不在其中） */
+/** 在数据库里还存在的图片 id（被清理掉的不在其中） */
 export async function existingFileIds(ids: string[]): Promise<Set<string>> {
-  if (!ids.length || storageKind() !== "mysql") return new Set(ids);
+  if (!ids.length || storageKind() !== "postgres") return new Set(ids);
   const out = new Set<string>();
   for (let i = 0; i < ids.length; i += 500) {
-    const rows = await q<RowDataPacket[]>(`SELECT id FROM ${T.files} WHERE id IN (?)`, [ids.slice(i, i + 500)]);
+    const rows = await q<Row[]>(`SELECT id FROM ${T.files} WHERE id IN (?)`, [ids.slice(i, i + 500)]);
     for (const r of rows) out.add(r.id);
   }
   return out;
 }
 
-/** 所有存在 MySQL 里的图片 id（只读 id 列，不读图片数据）；不是 MySQL 存储时返回 null */
+/** 所有存在数据库里的图片 id（只读 id 列，不读图片数据）；不是数据库存储时返回 null */
 export async function allDbFileIds(): Promise<Set<string> | null> {
-  if (storageKind() !== "mysql") return null;
-  const rows = await q<RowDataPacket[]>(`SELECT id FROM ${T.files}`);
+  if (storageKind() !== "postgres") return null;
+  const rows = await q<Row[]>(`SELECT id FROM ${T.files}`);
   return new Set(rows.map((r) => r.id as string));
 }
 
@@ -200,8 +199,8 @@ export async function readKvFile(id: string): Promise<{ mime: string; data: Buff
 }
 
 async function readKvFileFromDb(id: string): Promise<{ mime: string; data: Buffer } | null> {
-  if (storageKind() === "mysql") {
-    const rows = await q<RowDataPacket[]>(`SELECT mime, data FROM ${T.files} WHERE id = ?`, [id]);
+  if (storageKind() === "postgres") {
+    const rows = await q<Row[]>(`SELECT mime, data FROM ${T.files} WHERE id = ?`, [id]);
     if (rows[0]) return { mime: rows[0].mime, data: Buffer.from(rows[0].data) };
   }
   const v = await kv().get<{ mime: string; data: string }>(P + "file:" + id);
@@ -484,7 +483,7 @@ export async function persistRemoteImage(url: string): Promise<string> {
 // ===== 视频 =====
 
 /**
- * 视频转存上限：接了 Blob 时 20MB；存 MySQL 时 15MB（prism_files.data 是 MEDIUMBLOB，单行最多 16MB）。
+ * 视频转存上限：接了 Blob 时 20MB；存数据库时 15MB（BYTEA 本身能存更大，但免费档额度有限，留个上限）。
  * 几秒钟的 480p/720p 视频一般 1–5MB，正常用不会碰到。
  */
 export function videoMaxBytes() {

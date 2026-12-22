@@ -1,12 +1,11 @@
 import "server-only";
-import type { RowDataPacket } from "mysql2/promise";
 import fs from "node:fs";
 import path from "node:path";
 import { env } from "./env";
-import { q, tx, T } from "./mysql";
+import { q, tx, T, type Row } from "./db";
 
 /**
- * 极简 KV 抽象（接口沿用最初的 Redis 风格）：线上用 MySQL（Aiven for MySQL），
+ * 极简 KV 抽象（接口沿用最初的 Redis 风格）：线上用 PostgreSQL，
  * 本地没配 DATABASE_URL 时落到 .data/kv.json，方便开发和测试。
  */
 export interface KV {
@@ -30,14 +29,14 @@ export const P = "prism:";
 const J = (v: unknown) => (v === undefined ? "null" : JSON.stringify(v));
 const parse = <T,>(s: string): T => JSON.parse(s) as T;
 
-/** Aiven for MySQL（或任何 MySQL 8）：三张表分别存普通键、哈希和列表 */
-class MysqlKV implements KV {
+/** PostgreSQL：三张表分别存普通键、哈希和列表 */
+class PostgresKV implements KV {
   private sweep() {
     // 偶尔顺手清掉过期的键（只有登录失败计数这类键会过期）
     if (Math.random() < 0.02) q(`DELETE FROM ${T.kv} WHERE exp IS NOT NULL AND exp < ?`, [Date.now()]).catch(() => {});
   }
   async get<T>(key: string) {
-    const rows = await q<RowDataPacket[]>(`SELECT v, exp FROM ${T.kv} WHERE k = ?`, [key]);
+    const rows = await q<Row[]>(`SELECT v, exp FROM ${T.kv} WHERE k = ?`, [key]);
     const r = rows[0];
     if (!r) return null;
     if (r.exp != null && Number(r.exp) < Date.now()) {
@@ -49,7 +48,7 @@ class MysqlKV implements KV {
   async mget(keys: string[]) {
     const out: Record<string, unknown> = {};
     if (!keys.length) return out;
-    const rows = await q<RowDataPacket[]>(`SELECT k, v, exp FROM ${T.kv} WHERE k IN (?)`, [keys]);
+    const rows = await q<Row[]>(`SELECT k, v, exp FROM ${T.kv} WHERE k IN (?)`, [keys]);
     const now = Date.now();
     for (const k of keys) out[k] = null;
     for (const r of rows) if (r.exp == null || Number(r.exp) >= now) out[r.k] = parse(r.v);
@@ -57,7 +56,7 @@ class MysqlKV implements KV {
   }
   async set(key: string, value: unknown, opts?: { ex?: number }) {
     const exp = opts?.ex ? Date.now() + opts.ex * 1000 : null;
-    await q(`INSERT INTO ${T.kv} (k, v, exp) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v), exp = VALUES(exp)`, [key, J(value), exp]);
+    await q(`INSERT INTO ${T.kv} (k, v, exp) VALUES (?, ?, ?) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, exp = EXCLUDED.exp`, [key, J(value), exp]);
     if (exp) this.sweep();
   }
   async del(key: string) {
@@ -74,12 +73,12 @@ class MysqlKV implements KV {
     return tx(async (run) => {
       // 已过期的键按新键处理：从 1 开始，重新计时
       await run(
-        `INSERT INTO ${T.kv} (k, v, exp) VALUES (?, '1', ?) ON DUPLICATE KEY UPDATE
-           v = IF(exp IS NOT NULL AND exp < ?, '1', CAST(CAST(v AS SIGNED) + 1 AS CHAR)),
-           exp = IF(exp IS NOT NULL AND exp < ?, VALUES(exp), exp)`,
+        `INSERT INTO ${T.kv} (k, v, exp) VALUES (?, '1', ?) ON CONFLICT (k) DO UPDATE SET
+           v = CASE WHEN ${T.kv}.exp IS NOT NULL AND ${T.kv}.exp < ? THEN '1' ELSE (${T.kv}.v::bigint + 1)::text END,
+           exp = CASE WHEN ${T.kv}.exp IS NOT NULL AND ${T.kv}.exp < ? THEN EXCLUDED.exp ELSE ${T.kv}.exp END`,
         [key, exp, now, now],
       );
-      const rows = await run<RowDataPacket[]>(`SELECT v FROM ${T.kv} WHERE k = ?`, [key]);
+      const rows = await run<Row[]>(`SELECT v FROM ${T.kv} WHERE k = ?`, [key]);
       return Number(rows[0]?.v || 0);
     });
   }
@@ -95,21 +94,21 @@ class MysqlKV implements KV {
   }
   async lrange<T>(key: string, start: number, stop: number) {
     const limit = stop < 0 ? 1_000_000 : Math.max(0, stop - start + 1);
-    const rows = await q<RowDataPacket[]>(`SELECT v FROM ${T.list} WHERE k = ? ORDER BY id DESC LIMIT ? OFFSET ?`, [key, limit, start]);
+    const rows = await q<Row[]>(`SELECT v FROM ${T.list} WHERE k = ? ORDER BY id DESC LIMIT ? OFFSET ?`, [key, limit, start]);
     return rows.map((r) => parse<T>(r.v));
   }
   async hset(key: string, field: string, value: unknown) {
-    await q(`INSERT INTO ${T.hash} (k, f, v) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`, [key, field, J(value)]);
+    await q(`INSERT INTO ${T.hash} (k, f, v) VALUES (?, ?, ?) ON CONFLICT (k, f) DO UPDATE SET v = EXCLUDED.v`, [key, field, J(value)]);
   }
   async hget<T>(key: string, field: string) {
-    const rows = await q<RowDataPacket[]>(`SELECT v FROM ${T.hash} WHERE k = ? AND f = ?`, [key, field]);
+    const rows = await q<Row[]>(`SELECT v FROM ${T.hash} WHERE k = ? AND f = ?`, [key, field]);
     return rows[0] ? parse<T>(rows[0].v) : null;
   }
   async hdel(key: string, field: string) {
     await q(`DELETE FROM ${T.hash} WHERE k = ? AND f = ?`, [key, field]);
   }
   async hgetall<T>(key: string) {
-    const rows = await q<RowDataPacket[]>(`SELECT f, v FROM ${T.hash} WHERE k = ?`, [key]);
+    const rows = await q<Row[]>(`SELECT f, v FROM ${T.hash} WHERE k = ?`, [key]);
     const out: Record<string, T> = {};
     for (const r of rows) out[r.f] = parse<T>(r.v);
     return out;
@@ -307,10 +306,10 @@ class CachedKV implements KV {
 const g = globalThis as unknown as { __prismKV?: KV };
 
 export function kv(): KV {
-  if (!g.__prismKV) g.__prismKV = env.databaseUrl ? new CachedKV(new MysqlKV(), env.cacheTtlMs) : new LocalKV();
+  if (!g.__prismKV) g.__prismKV = env.databaseUrl ? new CachedKV(new PostgresKV(), env.cacheTtlMs) : new LocalKV();
   return g.__prismKV;
 }
 
-export function storageKind(): "mysql" | "local" {
-  return env.databaseUrl ? "mysql" : "local";
+export function storageKind(): "postgres" | "local" {
+  return env.databaseUrl ? "postgres" : "local";
 }
