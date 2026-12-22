@@ -220,7 +220,7 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
         priority
         testId="onboarding-scene"
         clip={MOOD_CLIP[mood]}
-        replay={mood === "thinking" ? 3000 : 9000}
+        replay={mood === "thinking" ? 900 : 1400}
         link={
           <RinneBubble tone={mood === "error" ? "bad" : mood === "success" ? "ok" : "normal"} title={`第 ${step} 步 / 共 4 步`}>
             {say}

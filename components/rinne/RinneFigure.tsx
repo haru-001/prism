@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bustMeta, figureSrc, isBust, moodAlt, moodMeta, type Mood, type OutfitId, type StageSize } from "@/lib/rinne";
 import { preloadFigure } from "@/lib/client/rinne-load";
 import { useRinne } from "./RinneProvider";
-import { CLIP_MOOD, RinneClip, type ClipId } from "./RinneClip";
+import { CLIP_MOOD, MOOD_CLIP, RinneClip, type ClipId } from "./RinneClip";
 
 const FADE_MS = 240;
 
@@ -160,9 +160,13 @@ export function RinneFigure({
           </picture>
         );
       })}
-      {clip && r.animate && shownTop === top && top.phase === "shown" && top.mood === CLIP_MOOD[clip] && (
-        <RinneClip clip={clip} outfit={top.outfit} bust={bust} replay={replay} />
-      )}
+      {/* 没指定 clip 时按状态自动配短视频，人物默认就是动着的；播完停一小会儿再播，不长时间静止 */}
+      {(() => {
+        const clipId = clip ?? MOOD_CLIP[mood];
+        return clipId && r.animate && shownTop === top && top.phase === "shown" && top.mood === CLIP_MOOD[clipId] ? (
+          <RinneClip clip={clipId} outfit={top.outfit} bust={bust} replay={replay ?? 1400} />
+        ) : null;
+      })()}
     </span>
   );
 }

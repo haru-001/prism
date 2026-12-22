@@ -21,15 +21,15 @@ export function isBust(size: StageSize) {
 export const MOODS: Mood[] = ["welcome", "guide", "thinking", "success", "error", "imaging", "waiting"];
 
 export const OUTFITS: { id: OutfitId; name: string; note: string }[] = [
-  { id: "suit", name: "干练职业装", note: "真丝衬衫 · 铅笔裙" },
-  { id: "gown", name: "晚会礼服", note: "午夜蓝挂脖露背长裙" },
-  { id: "summer", name: "清爽夏季", note: "露腰背心 · 高腰牛仔短裤" },
-  { id: "home", name: "居家睡衣", note: "缎面吊带 · 深夜加班" },
-  { id: "trench", name: "秋日风衣", note: "风衣 · 针织短裙" },
-  { id: "qipao", name: "新中式", note: "无袖改良旗袍" },
-  { id: "bridal", name: "婚纱", note: "一字肩鱼尾" },
-  { id: "sport", name: "运动套装", note: "运动背心 · 紧身短裤" },
-  { id: "winter", name: "冬日针织", note: "针织裙 · 过膝靴" },
+  { id: "suit", name: "干练职业装", note: "真丝衬衫 · 高开衩包臀裙" },
+  { id: "gown", name: "晚会礼服", note: "深V露背 · 高开衩长裙" },
+  { id: "summer", name: "清爽夏季", note: "短吊带露腰 · 牛仔热裤" },
+  { id: "home", name: "居家睡衣", note: "缎面吊带 · 蕾丝短裤" },
+  { id: "trench", name: "秋日风衣", note: "敞开风衣 · 露腰短裤" },
+  { id: "qipao", name: "新中式", note: "挂脖露肩 · 腰部镂空短旗袍" },
+  { id: "bridal", name: "婚纱", note: "抹胸束身 · 前短后长纱裙" },
+  { id: "sport", name: "运动套装", note: "细肩带背心 · 百褶网球裙" },
+  { id: "winter", name: "冬日针织", note: "露肩针织裙 · 过膝靴" },
   { id: "lapis", name: "Lapis · 青金石", note: "白色蕾丝 · 米色长裤" },
 ];
 

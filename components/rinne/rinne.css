@@ -306,20 +306,11 @@
 .rn-fig.rn-clip-on .rn-pic .rn-layer { opacity: 0 !important; transition: none !important; }
 .rn-fig.rn-clip-swap .rn-pic .rn-layer, .rn-fig.rn-clip-swap .rn-clip { transition: none !important; }
 
-/* Lapis 是半身构图、画布比棱音的全身立绘宽：舞台高度收一档，人物大小和占宽才和棱音接近 */
-.rn-scn[data-outfit="lapis"].rn-lg { --H: 350px; }
-.rn-scn[data-outfit="lapis"].rn-md { --H: 290px; }
-.rn-scn[data-outfit="lapis"].rn-sm { --H: 250px; }
-.rn-fig[data-outfit="lapis"].rn-wd-preview { --H: 250px; }
-.rn-ph[data-outfit="lapis"] { --H: 160px; }
+/* Lapis 和棱音用同一套舞台高度（lg/md/sm、衣柜预览、页首像都一样高），换形象时人物不忽大忽小。
+   她的画布更宽，手机上按可用宽度收一下高度，免得舞台把左边的界面块挤没 */
 @media (max-width: 560px) {
-  .rn-scn[data-outfit="lapis"].rn-lg { --H: 240px; }
-  .rn-scn[data-outfit="lapis"].rn-md { --H: 220px; }
-  .rn-scn[data-outfit="lapis"].rn-sm { --H: 200px; }
-  .rn-fig[data-outfit="lapis"].rn-wd-preview { --H: 210px; }
-  .rn-ph[data-outfit="lapis"] { --H: 128px; }
-}
-@media (min-width: 1280px) and (min-height: 820px) {
-  .rn-scn[data-outfit="lapis"].rn-lg { --H: 400px; }
-  .rn-scn[data-outfit="lapis"].rn-md { --H: 330px; }
+  .rn-scn[data-outfit="lapis"].rn-lg { --H: min(300px, calc(60vw / var(--arw, 0.75))); }
+  .rn-scn[data-outfit="lapis"].rn-md { --H: min(270px, calc(60vw / var(--arw, 0.75))); }
+  .rn-scn[data-outfit="lapis"].rn-sm { --H: min(240px, calc(60vw / var(--arw, 0.75))); }
+  .rn-scn[data-outfit="lapis"].rn-gd { --H: min(262px, calc(60vw / var(--arw, 0.75))); }
 }

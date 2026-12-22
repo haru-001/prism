@@ -823,7 +823,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                   priority
                   testId="chat-empty-scene"
                   clip="guide-point"
-                  replay={9000}
+                  replay={1400}
                   link={
                     <RinneBubble title={rinneOutfit === "lapis" ? "我是 Lapis，你的专属助手。" : "我是棱音，您的专属秘书。"}>
                       <p className="mb-3">{fill(copy.chat.emptyNoChannel, { name })}</p>
@@ -842,7 +842,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                   mobfull
                   testId="chat-empty-scene"
                   clip="login-wave"
-                  replay={9000}
+                  replay={1400}
                   link={<RinneBubble>{rinneLine(rinneOutfit, "chat")}</RinneBubble>}
                 >
                   <div className="flex w-full flex-col items-center">

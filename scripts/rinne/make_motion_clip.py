@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
 不依赖视频模型的短视频：用静态立绘做上半身动作（以腰为支点前倾/摇摆、以颈为支点歪头点头、呼吸起伏），
-下半身不动，首尾完全等于静态图，叠在立绘上播放无缝。AI 生成的 MP4 到手后可用 make_clip.py 覆盖同名文件。
+下半身不动，首尾完全等于静态图，叠在立绘上播放无缝。七个状态全部用这个方法生成，
+不用 AI 视频——AI 视频里脸、手、头发会逐帧变形（穿模），立绘形变则不会。
+（make_clip.py / fix_ai_clip.py 是旧的 AI 视频流程，保留备查，不再用。）
 
 - 分辨率和 2x 立绘一致（高 860），高分屏上播放时不会比静态图糊
 - 缩放/旋转都在预乘 alpha 下做，发梢边缘不出白边
@@ -20,7 +22,7 @@ H = 860
 FPS = 20
 OUTFITS = ["suit", "gown", "summer", "home", "trench", "qipao", "bridal", "sport", "winter"]
 # clip -> (mood, 秒数)
-CLIPS = {"guide-point": ("guide", 2.6), "think-loop": ("thinking", 3.2), "error-sorry": ("error", 2.4), "imaging-work": ("imaging", 2.6)}
+CLIPS = {"login-wave": ("welcome", 2.6), "guide-point": ("guide", 2.6), "think-loop": ("thinking", 3.2), "image-done": ("success", 2.6), "error-sorry": ("error", 2.4), "imaging-work": ("imaging", 2.6), "idle-blink": ("waiting", 3.0)}
 WAIST = 0.47  # 腰（上半身支点）在画布高度上的位置
 BAND = 0.07  # 上下半身过渡带（占画布高度）
 
@@ -43,36 +45,36 @@ def beats(t, n):  # n 次 0→1→0 的拍子
 
 
 def motion(mood, t, side):
-    """返回动作参数（角度单位度，正值逆时针；side=+1/-1 表示手伸出的方向）：
-    lean 上半身侧倾、tilt 歪头、nod 点头（头部下移，占画布高度）、arm 伸出那只手绕肩抬起的角度、
-    shift 重心左右移（占宽度，腿跟着斜一点）、hop 整体上跳（占高度）、sy 上半身竖向缩放（呼吸 / 挺身 / 缩肩）"""
+    """动作参数（角度度，正值逆时针；side=手伸出方向）：lean 侧倾、tilt 歪头、nod 点头、
+    arm 抬手、shift 重心移、hop 上跳、sy 竖向缩放。幅度较初版 +30%，时长不变。"""
     b, e = bump(t), ease_ends(t)
-    m = dict(lean=0.0, tilt=0.0, nod=0.0, arm=0.0, shift=0.0, hop=0.0, sy=1 + 0.006 * b)
-    if mood == "guide":  # 朝示意方向侧身前倾，手往外抬着「请看这边」点两下，头跟着点一下
-        m.update(lean=2.4 * side * b, tilt=2.2 * side * b, arm=(5.0 * b + 2.2 * beats(t, 2) * b) * side,
-                 nod=0.006 * beats(t, 2) * b, shift=0.012 * side * b)
-    elif mood == "thinking":  # 重心慢慢移到一边，歪头「嗯……」停一下再换个方向想，最后回正
+    m = dict(lean=0.0, tilt=0.0, nod=0.0, arm=0.0, shift=0.0, hop=0.0, sy=1 + 0.0078 * b)
+    if mood == "guide":
+        m.update(lean=3.12 * side * b, tilt=2.86 * side * b, arm=(4.16 * b + 1.82 * beats(t, 2) * b) * side,
+                 nod=0.0078 * beats(t, 2) * b, shift=0.0156 * side * b)
+    elif mood == "thinking":
         s = wave(t, 1, e)
-        m.update(lean=1.0 * s, tilt=3.6 * math.sin(math.pi * t) ** 2 * side + 1.4 * wave(t, 2, e), shift=-0.010 * s,
-                 nod=0.004 * beats(t, 3) * e, sy=1 + 0.008 * b)
-    elif mood == "error":  # 缩肩低头鞠躬两次，头歪向一边表示抱歉
+        m.update(lean=1.3 * s, tilt=4.68 * math.sin(math.pi * t) ** 2 * side + 1.82 * wave(t, 2, e),
+                 shift=-0.013 * s, nod=0.0052 * beats(t, 3) * e, sy=1 + 0.0104 * b)
+    elif mood == "error":
         d = beats(t, 2)
-        m.update(lean=0.6 * side * d, tilt=2.6 * side * b, nod=0.012 * d, sy=1 - 0.018 * d, shift=0.004 * side * b)
-    elif mood == "imaging":  # 专注取景：上身前探，头左右看两下找角度，手稳住
-        m.update(lean=1.4 * side * b, tilt=1.6 * wave(t, 2, e), nod=0.005 * b, arm=1.6 * side * b, sy=1 + 0.010 * b,
-                 shift=0.006 * side * b)
-    elif mood == "welcome":  # 打招呼：手抬起来挥三下，身体跟着晃，歪头笑
-        m.update(lean=1.2 * side * b, tilt=2.8 * side * b, arm=(5.5 * b + 4.0 * wave(t, 3, e)) * side,
-                 shift=0.008 * wave(t, 1.5, e), nod=0.004 * beats(t, 3) * e)
-    elif mood == "success":  # 开心：小跳两下（落地微微下蹲），头点两下，手抬起来
+        m.update(lean=0.78 * side * d, tilt=3.38 * side * b, nod=0.0156 * d, sy=1 - 0.0234 * d, shift=0.0052 * side * b)
+    elif mood == "imaging":
+        m.update(lean=1.82 * side * b, tilt=2.08 * wave(t, 2, e), nod=0.0065 * b, arm=1.3 * side * b,
+                 sy=1 + 0.013 * b, shift=0.0078 * side * b)
+    elif mood == "welcome":
+        m.update(lean=1.56 * side * b, tilt=3.64 * side * b, arm=(4.68 * b + 3.38 * wave(t, 3, e)) * side,
+                 shift=0.0104 * wave(t, 1.5, e), nod=0.0052 * beats(t, 3) * e)
+    elif mood == "success":
         d = beats(t, 2)
         hop = max(0.0, math.sin(4 * math.pi * t)) * e
-        m.update(lean=0.8 * side * b, tilt=2.4 * side * d, hop=0.014 * hop, sy=1 + 0.012 * hop - 0.010 * max(0.0, -math.sin(4 * math.pi * t)) * e,
-                 arm=4.5 * side * b, nod=0.004 * d)
-    elif mood == "waiting":  # 等待：重心左右换一下，呼吸，轻轻歪头看一眼
-        m.update(lean=0.6 * wave(t, 1, e), tilt=1.8 * side * b + 0.8 * wave(t, 2, e), shift=0.008 * wave(t, 1, e), sy=1 + 0.009 * b)
+        m.update(lean=1.04 * side * b, tilt=3.12 * side * d, hop=0.0182 * hop,
+                 sy=1 + 0.0156 * hop - 0.013 * max(0.0, -math.sin(4 * math.pi * t)) * e,
+                 arm=3.9 * side * b, nod=0.0052 * d)
+    elif mood == "waiting":
+        m.update(lean=0.78 * wave(t, 1, e), tilt=2.34 * side * b + 1.04 * wave(t, 2, e),
+                 shift=0.0104 * wave(t, 1, e), sy=1 + 0.0117 * b)
     return m
-
 
 def premul(im):
     a = np.asarray(im.convert("RGBA"), dtype=np.float32)

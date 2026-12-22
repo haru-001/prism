@@ -7,13 +7,14 @@ import durations from "@/lib/clip-durations.json";
 /**
  * 棱音短视频：和同一状态的静态立绘放在同一位置，两者只显示其一：
  * 播放中隐藏静态图（立绘和视频都是透明图，同时显示会叠出两只手，形成残影），播完或暂停立刻隐藏视频、换回静态图。
- * - idle-blink（等待状态，眨眼）、login-wave（欢迎状态，挥手/眨眼）、image-done（成功状态，笑）
- * - guide-point（指路状态，抬手示意）、think-loop（思考状态，轻点/低头看）、error-sorry（出错状态，歉意点头）、imaging-work（生图状态，举相机/作画）
- * - 新四段由 scripts/rinne/make_motion_clip.py（立绘上半身动作：前倾、歪头、点头、呼吸，高 860 与 2x 立绘一致）或 make_clip.py（AI 生成视频抠像）生成；
+ * - idle-blink（等待）、login-wave（欢迎）、image-done（成功）、guide-point（指路）、
+ *   think-loop（思考）、error-sorry（出错）、imaging-work（生图）
+ * - 棱音七段全部由 scripts/rinne/make_motion_clip.py 用静态立绘形变生成（前倾、歪头、点头、呼吸，
+ *   高 860 与 2x 立绘一致）：不用 AI 视频，脸、手、头发不会逐帧变形；Lapis 七段是她的头像视频裁剪。
  *   CLIP_FILES 记录实际存在的文件，没有的直接不渲染，不会去请求 404
  * - 每套服装各一段，WebM VP9 带透明通道，单段约 30–250KB
  * - 进入视口才加载和播放（对话里有很多思考 / 出错气泡时不会一起下载），离开视口暂停
- * - replay：播完隔多少毫秒再播一次（0 = 只播一次）
+ * - replay：播完隔多少毫秒再播一次（默认约 1.4 秒，人物基本一直在动）
  * - Safari 的 VP9 透明支持不稳定，改播同名动图 WebP 回退版（scripts/rinne/make_safari_clips.py 生成，
  *   高 300、12fps、只播一遍）；播完时机靠 lib/clip-durations.json 里的时长算
  * - 不播的情况：关掉动效 / 系统减少动态效果、省流量模式、加载出错，这时只剩静态图

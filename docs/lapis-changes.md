@@ -40,3 +40,19 @@
   `DATABASE_CA_CERT` 逻辑不变。`mysql2` 依赖保留，只给迁移脚本用。
 - 旧 MySQL 数据用 `scripts/migrate-mysql-to-postgres.mjs` 搬（支持 `--dry-run` / `--overwrite`），
   六张表原样复制含图片二进制，自增序列自动对齐。
+
+## 人物大小、动作与棱音视频变形修复
+
+- Lapis 与棱音统一舞台高度（lg/md/sm、衣柜预览、页首像同高），不再单独收小；
+  手机上按可用宽度等比收高，避免宽画布挤没界面块。
+- 人物默认动起来：`RinneFigure` 没指定 clip 时按状态自动配视频（衣柜预览、侧边卡、
+  toast、空状态等都动），重播间隔从 9 秒缩到约 1.4 秒。
+- 棱音原有 idle-blink / login-wave / image-done 是 AI 生成视频，脸、手、头发逐帧变形；
+  现七个状态全部改用 `scripts/rinne/make_motion_clip.py` 从静态立绘形变生成
+  （前倾、歪头、点头、呼吸、抬手），首尾与立绘完全一致、无变形，Safari 动图回退同步重生成。
+
+## 九套服装换成 Lapis（v2_5）
+
+- 九套服装 × 七个状态共 63 张立绘全部重做：人物换成 Lapis 的脸，着装按用户逐套定稿的大胆尺度（职业装高开衩包臀裙、礼服深V露背高开衩、夏季短吊带热裤、居家缎面吊带蕾丝短裤、风衣敞开露腰短裤、旗袍挂脖露肩腰部镂空短款、婚纱抹胸束身前短后长、运动细肩带百褶网球裙、冬日露肩针织裙过膝靴）。
+- 素材由 scripts/rinne/rebuild_wardrobe.py 从 redesign/final/ 的白底图重建：rembg（u2net_human_seg）抠像、alpha 内缩 1px 去白边、无边框、裁到人物；430/860 WebP+AVIF、头像、缩略图、页首像（状态图半身裁）与 rinne-assets.json 同步更新，lapis 条目不动。九套 welcome 人物高度统一为 860 档 alpha 高 855–859px，头顶/脚底基线一致。
+- 视频动作幅度 +30%（make_motion_clip.py），时长不变（2.45–3.25s），63 段重生成，Safari 动图回退同步重生成。
