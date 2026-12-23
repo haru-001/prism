@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """
+⚠️ 旧流程，勿再运行：短视频已改用 make_motion_clip.py 从立绘形变生成（Lapis 用 clean_lapis_clips.py），AI 视频对齐流程不再使用。保留备查。
 修 AI 生成的短视频（idle-blink / login-wave / image-done），让它和静态立绘严丝合缝：
 
 1. 对齐 + 防抖：每帧放大到 2x 立绘尺寸（高 860），用 ECC 按胯部区域对齐到立绘，去掉 AI 视频的镜头抖动和整体漂移

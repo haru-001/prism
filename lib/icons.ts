@@ -11,6 +11,7 @@ export const ICON_PRESETS = [
   { id: "rinne-gown", name: "棱音 · 礼服", short: "礼服" },
   { id: "rinne-qipao", name: "棱音 · 新中式", short: "新中式" },
   { id: "rinne-winter", name: "棱音 · 冬日", short: "冬日" },
+  { id: "lapis", name: "Lapis · 青金石", short: "Lapis" },
 ] as const;
 
 export type IconPresetId = (typeof ICON_PRESETS)[number]["id"];

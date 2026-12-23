@@ -374,26 +374,3 @@ async function txRaw<R>(fn: (run: Runner) => Promise<R>): Promise<R> {
     }
   }
 }
-
-/** 用同一条连接跑几条语句，同样受熔断保护、报错转成中文 */
-export async function withConn<R>(fn: (run: Runner) => Promise<R>): Promise<R> {
-  const down = tripped();
-  if (down) throw down;
-  let conn: PoolClient | null = null;
-  try {
-    conn = await pool().connect();
-    const c = conn;
-    const out = await fn(async <X>(sql: string, params: unknown[] = []) => {
-      const { text, values } = translate(sql, params);
-      return (await c.query(text, values)).rows as X;
-    });
-    noteResult();
-    return out;
-  } catch (e) {
-    const err = friendly(e);
-    noteResult(err);
-    throw err;
-  } finally {
-    conn?.release();
-  }
-}

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""把 redesign/final/<outfit>/<mood>.webp（白底全身图，Lapis 的脸）重建成九套服装素材：
+"""
+⚠️ 旧流程，勿再运行：素材重建已由 rebuild_headsize.py（v2_7，头大小统一 + 强力去白边）取代，跑本脚本会覆盖新素材且不写 hs。保留备查。把 redesign/final/<outfit>/<mood>.webp（白底全身图，Lapis 的脸）重建成九套服装素材：
 边缘连通域去白底、裁人物、430/860 WebP+AVIF、64/128 头像、衣柜缩略图、六张页首像，
 更新 lib/rinne-assets.json（lapis 条目不动）。用法: PYTHONPATH=/tmp/pylibs python3 scripts/rinne/rebuild_wardrobe.py [outfit...]"""
 import hashlib, json, os, sys, tempfile

@@ -9,7 +9,7 @@
 - 缩放/旋转都在预乘 alpha 下做，发梢边缘不出白边
 - 每段自动把角度收到不会被画布裁边的范围
 
-用法：python3 scripts/rinne/make_motion_clip.py [outfit ...]   （不填就做全部九套）
+用法：python3 scripts/rinne/make_motion_clip.py [outfit ...]   （不填就做全部十套）
 """
 import glob, json, math, os, subprocess, sys, tempfile
 
@@ -20,7 +20,7 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 H = 860
 FPS = 20
-OUTFITS = ["suit", "gown", "summer", "home", "trench", "qipao", "bridal", "sport", "winter"]
+OUTFITS = ["suit", "gown", "summer", "home", "trench", "qipao", "bridal", "sport", "winter", "lapis"]
 # clip -> (mood, 秒数)
 CLIPS = {"login-wave": ("welcome", 2.6), "guide-point": ("guide", 2.6), "think-loop": ("thinking", 3.2), "image-done": ("success", 2.6), "error-sorry": ("error", 2.4), "imaging-work": ("imaging", 2.6), "idle-blink": ("waiting", 3.0)}
 WAIST = 0.47  # 腰（上半身支点）在画布高度上的位置

@@ -127,7 +127,7 @@ export async function dbUsage(): Promise<DbUsage> {
   const [tables, shared, files, usage, convCount] = await Promise.all([
     measureTables(),
     sharedLengths(),
-    q<Row[]>(`SELECT COUNT(*) AS cnt, MIN(created_at) AS oldest FROM ${T.files}`),
+    q<Row[]>(`SELECT COUNT(*) AS cnt, MIN(created_at) AS oldest FROM ${T.files} WHERE id NOT LIKE 'backup-%'`),
     q<Row[]>(`SELECT COUNT(*) AS cnt, MIN(day) AS oldest FROM ${T.usage}`),
     q<Row[]>(`SELECT COUNT(*) AS cnt FROM ${T.hash} WHERE k = ?`, [P + "conv:meta"]),
   ]);
@@ -227,7 +227,7 @@ export async function cleanup(type: CleanupType, olderThanDays: number, dryRun: 
       tables = [T.usage];
     }
   } else if (type === "images") {
-    const r = await q<Row[]>(`SELECT id, size FROM ${T.files} WHERE created_at < ?`, [cutoff]);
+    const r = await q<Row[]>(`SELECT id, size FROM ${T.files} WHERE created_at < ? AND id NOT LIKE 'backup-%'`, [cutoff]);
     res.count = r.length;
     res.bytes = r.reduce((s, x) => s + Number(x.size), 0);
     if (!dryRun && r.length) {

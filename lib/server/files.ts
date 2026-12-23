@@ -116,11 +116,11 @@ export async function shrinkForDb(buf: Buffer, mime: string): Promise<{ buf: Buf
 /** 图片总量超过 DB_IMAGES_MAX_MB 时，从最早的开始删，删到上限的 90% */
 export async function evictOldFiles() {
   const cap = env.imagesMaxMB * 1024 * 1024;
-  const [{ total }] = await q<Row[]>(`SELECT COALESCE(SUM(size), 0) AS total FROM ${T.files}`);
+  const [{ total }] = await q<Row[]>(`SELECT COALESCE(SUM(size), 0) AS total FROM ${T.files} WHERE id NOT LIKE 'backup-%'`);
   let over = Number(total) - cap;
   if (over <= 0) return 0;
   over += cap * 0.1;
-  const rows = await q<Row[]>(`SELECT id, size FROM ${T.files} ORDER BY created_at ASC LIMIT 500`);
+  const rows = await q<Row[]>(`SELECT id, size FROM ${T.files} WHERE id NOT LIKE 'backup-%' ORDER BY created_at ASC LIMIT 500`);
   const ids: string[] = [];
   for (const r of rows) {
     if (over <= 0) break;
@@ -184,6 +184,12 @@ function keep(id: string, v: { mime: string; data: Buffer }) {
 /** 清理图片后把这些图从本实例的内存缓存里去掉 */
 export function forgetFiles(ids: string[]) {
   for (const id of ids) forget(id);
+}
+
+/** 完整备份恢复后清掉图片内存缓存（同 id 的图内容可能已经换了） */
+export function clearFileCache() {
+  mem.clear();
+  memBytes = 0;
 }
 
 export async function readKvFile(id: string): Promise<{ mime: string; data: Buffer } | null> {

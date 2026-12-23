@@ -75,6 +75,11 @@ export async function readUsage(days: number): Promise<UsageRow[]> {
   return Object.values(all).filter((r) => r.day >= from);
 }
 
+/** 完整备份恢复后清掉令牌用量缓存，额度按恢复后的数据重新算 */
+export function clearUsageCache() {
+  tokenCache.clear();
+}
+
 export async function clearUsage() {
   tokenCache.clear();
   if (storageKind() === "postgres") await q(`DELETE FROM ${T.usage}`);

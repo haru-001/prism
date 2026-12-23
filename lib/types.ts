@@ -240,13 +240,13 @@ export interface Settings {
   defaultImageModel?: string;
   defaultSystem: string;
   temperature: number;
-  /** 棱音的服装（衣柜里九套之一） */
+  /** 当前形象（衣柜里十套之一：棱音九套服装 + Lapis） */
   rinneOutfit?: "suit" | "gown" | "summer" | "home" | "trench" | "qipao" | "bridal" | "sport" | "winter" | "lapis";
   /** 按时间、季节自动换装（衣柜里选的那套作为工作日白天的默认） */
   rinneAuto?: boolean;
   /** 换装动效：跟随系统 / 开 / 关 */
   rinneMotion?: "system" | "on" | "off";
-  /** 是否在界面里显示棱音的立绘 */
+  /** 是否在界面里显示立绘 */
   rinneShow?: boolean;
   /** 棱音形象设置最后一次改动的时间（毫秒），和浏览器 cookie 里的比新旧 */
   rinneAt?: number;

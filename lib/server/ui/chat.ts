@@ -7,7 +7,7 @@ import { describeError, readJSON } from "@/lib/server/api";
 import { adapterChat } from "@/lib/server/relay/adapters";
 import { inlineImages, logFailure, withFailover, withLogging, type FailoverError } from "@/lib/server/relay/router";
 import { SSE_HEADERS, sseLine, streamFrom } from "@/lib/server/relay/sse";
-import { callName, fill, PERSONA_SYSTEM_PROMPT } from "@/lib/copy";
+import { callName, fill, personaName, personaRole, PERSONA_SYSTEM_PROMPT } from "@/lib/copy";
 import type { ChatMsg, IChatRequest, IMessage, IPart } from "@/lib/types";
 
 
@@ -95,7 +95,7 @@ async function handle(req: Request, ctx: ReqCtx) {
   if (!body?.model || !Array.isArray(body.messages)) return Response.json({ error: "参数不完整" }, { status: 400 });
   const settings = await getSettings();
   const name = callName(settings.callMode, settings.customName);
-  const sys = [settings.personaInModel ? fill(PERSONA_SYSTEM_PROMPT, { name }) : "", (body.system ?? settings.defaultSystem)?.trim() || ""]
+  const sys = [settings.personaInModel ? fill(PERSONA_SYSTEM_PROMPT, { name, persona: personaName(settings.rinneOutfit), role: personaRole(settings.rinneOutfit) }) : "", (body.system ?? settings.defaultSystem)?.trim() || ""]
     .filter(Boolean)
     .join("\n\n");
   const base: IChatRequest = {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """
+⚠️ 旧流程，勿再运行：短视频已改用 make_motion_clip.py 从立绘形变生成，AI 视频转透明 WebM 的流程不再使用。保留备查。
 把 AI 生成的纯色背景 MP4 转成棱音用的透明 WebM（VP9 + alpha）。
 
 用法：

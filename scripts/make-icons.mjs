@@ -56,6 +56,7 @@ const PRESETS = {
   "rinne-gown": { src: rinneAvatar("gown"), bg: "#e8eaf2", radius: 0.5 },
   "rinne-qipao": { src: rinneAvatar("qipao"), bg: "#f2ebe8", radius: 0.5 },
   "rinne-winter": { src: rinneAvatar("winter"), bg: "#ebeef0", radius: 0.5 },
+  lapis: { src: rinneAvatar("lapis"), bg: "#e9e7f2", radius: 0.5 },
 };
 
 for (const [id, p] of Object.entries(PRESETS)) {
@@ -63,6 +64,6 @@ for (const [id, p] of Object.entries(PRESETS)) {
   fs.mkdirSync(dir, { recursive: true });
   // 头像类：圆形；图形类：圆角方块（图形本身是满版的，scale=1）
   for (const s of SIZES) fs.writeFileSync(path.join(dir, `${s}.png`), await compose(p.src, s, { bg: p.bg, radius: s === 180 ? 0 : p.radius }));
-  for (const s of [192, 512]) fs.writeFileSync(path.join(dir, `maskable-${s}.png`), await compose(p.src, s, { bg: p.bg, radius: 0, maskable: true, bottom: id.startsWith("rinne-") }));
+  for (const s of [192, 512]) fs.writeFileSync(path.join(dir, `maskable-${s}.png`), await compose(p.src, s, { bg: p.bg, radius: 0, maskable: true, bottom: id.startsWith("rinne-") || id === "lapis" }));
   console.log("ok", id);
 }

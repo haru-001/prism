@@ -37,6 +37,11 @@ interface Stored {
 }
 
 let memo: { at: number; v: Stored } | null = null;
+
+/** 完整备份恢复后忘掉清单缓存，下次读恢复后的版本 */
+export function forgetLibManifestCache() {
+  memo = null;
+}
 async function readStored(fresh = false): Promise<Stored> {
   if (!fresh && memo && Date.now() - memo.at < 30_000) return memo.v;
   const v = (await kv().get<Stored>(MKEY, { fresh: true })) || {};

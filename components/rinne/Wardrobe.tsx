@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { OUTFITS, figureSrc, moodAlt, thumbSrc, type OutfitId, type RinneMotion } from "@/lib/rinne";
+import { OUTFITS, moodAlt, thumbSrc, type OutfitId, type RinneMotion } from "@/lib/rinne";
 import { prefetchOutfit } from "@/lib/client/rinne-load";
 import { Toggle } from "@/components/ui";
 import { useRinne } from "./RinneProvider";
@@ -33,8 +33,8 @@ export function Wardrobe() {
   const preview = hover ?? outfit;
   const cur = OUTFITS.find((o) => o.id === preview);
   return (
-    <div className="grid gap-5 sm:grid-cols-[auto,1fr]" data-testid="wardrobe">
-      <div className="flex justify-center sm:block">
+    <div className="grid gap-5 sm:grid-cols-[auto_1fr]" data-testid="wardrobe">
+      <div className="flex justify-center sm:block sm:w-[208px]">
         <div className="flex flex-col items-center gap-1">
           <RinneFigure mood="welcome" size="md" outfit={preview} standalone className="rn-wd-preview" />
           <div className="text-xs text-muted" data-testid="wardrobe-current">
@@ -77,7 +77,7 @@ export function Wardrobe() {
                 />
                 <div className="px-1.5 py-1">
                   <div className="truncate text-[12px] font-medium">{o.name}</div>
-                  <div className="truncate text-[10px] text-muted">{o.note}</div>
+                  <div className="line-clamp-2 min-h-[27px] text-[10px] leading-[1.35] text-muted">{o.note}</div>
                 </div>
               </button>
             );
@@ -92,7 +92,7 @@ export function Wardrobe() {
             <Toggle on={auto} onChange={(v) => setPrefs({ auto: v })} />
             <span>
               按时段自动换装（默认开）
-              <span className="block text-xs text-muted">按时段和季节挑几套合适的，每次打开随机换一套（尽量不和上次重复）：深夜居家，周末运动或便装，周五、周六晚上礼服或旗袍；工作日白天在选中的那套、职业装和当季服装里换。开着时手动点一套，会先穿到这个时段结束再恢复自动。选 Lapis 时不自动换装，一直是她。</span>
+              <span className="block text-xs text-muted">按时段和季节挑几套合适的，每次打开随机换一套（尽量不和上次重复）：深夜居家，周末运动或便装，周五、周六晚上礼服或旗袍；工作日白天在选中的那套、职业装和当季服装里换。开着时手动点一套，会先穿到这个时段结束再恢复自动。</span>
               {auto && until && (
                 <span className="mt-1 block text-xs text-[var(--acc)]" data-testid="wardrobe-pinned">
                   手动换上的这套会保持到 {until}，之后恢复自动换装
@@ -114,6 +114,3 @@ export function Wardrobe() {
     </div>
   );
 }
-
-/** 预览图地址（测试和 README 用） */
-export const wardrobePreview = (o: OutfitId) => figureSrc(o, "welcome", "md").src;

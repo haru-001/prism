@@ -232,7 +232,7 @@ export function MessageItem({
         <ModelAvatar model={m.model} size={30} />
         {/* 棱音的状态小头像：流式输出时思考、出错时道歉、生图完成时庆祝，其余是欢迎 */}
         {rinneOn && (
-          <span className="rn-msg-badge" data-testid="msg-rinne" data-mood={msgMood(m, streaming)} title="棱音">
+          <span className="rn-msg-badge" data-testid="msg-rinne" data-mood={msgMood(m, streaming)} title={outfit === "lapis" ? "Lapis" : "棱音"}>
             <IdolAvatar size={18} mood={msgMood(m, streaming)} exact />
           </span>
         )}

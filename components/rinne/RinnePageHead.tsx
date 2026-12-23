@@ -25,10 +25,11 @@ export function RinnePageHead({
   const s = show ? pageSrc(outfit, page) : null;
   if (!s) return <IdolSay>{children}</IdolSay>;
   const { ar, hx, hy } = s.meta;
+  const [px0, px1] = s.trim;
   return (
     <div
       className={`rn-ph ${animate ? "" : "rn-still"}`}
-      style={{ "--ar": ar, "--hx": hx, "--hy": hy } as React.CSSProperties}
+      style={{ "--ar": ar, "--hx": hx, "--hy": hy * s.ps, "--ps": s.ps, "--px0": px0, "--px1": px1 } as React.CSSProperties}
       data-testid="rinne-page-head"
       data-rinne-page={page}
       data-outfit={outfit}

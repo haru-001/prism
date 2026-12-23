@@ -62,3 +62,24 @@
 - 职业装、冬日针织整套以 Lapis 原图重生成；礼服七状态统一深蓝黑；婚纱 welcome/thinking/success/waiting 重做（高跟、人物占满）；运动 guide/success、风衣 success/imaging、夏季/居家 imaging 重做去画架。
 - 去白边加强：alpha 内缩 2px + 边缘去色溢出（白纱不反解免变灰）。
 - 视频文件名无哈希且 immutable 缓存，新增 CLIP_VERSION 版本号参数，换视频必须改版本号，避免老用户播旧视频（预览敬礼灰裙即旧缓存）。
+
+## v2_7 头大小统一 + 强力去白边（用户实测反馈）
+
+- 根因：九套全身图按人物高度归一化，但生成图头身比不同（脸高 86–95px/860），
+  Lapis 半身图脸高 145–322px，整张拉满舞台时头巨大、缩略图里又被缩得很小。
+- 每张立绘离线用 YuNet 量脸高，`hs = 86 / 实测脸高` 写进 rinne-assets.json，
+  显示层（舞台/衣柜预览/半身档/视频）整图按 hs 脚底对齐缩放，十套头一样大；
+  Lapis 缩到头一致、人物占舞台下半部。缩略图/页首像/头像按脸高目标重出
+  （32/320、68/360、46/128），Lapis 缩略图改用全身图避免大留白。
+- 白边：旧 u2net_human_seg 抠像在头发两侧留整块白底。改 isnet-general-use 重新抠像
+  + 低饱和灰白半透明像素压 alpha + 内缩 + 边缘颜色去污染
+  （scripts/rinne/rebuild_headsize.py）；Lapis 立绘与七段视频逐帧同样处理
+  （scripts/rinne/clean_lapis_clips.py），九套视频从新立绘重生成，CLIP_VERSION=v27。
+
+## Lapis 与其他九套统一（v2_9）
+
+- Lapis 七个状态重生成全身图（白蕾丝吊带 + 米色长裤），走和其他九套完全相同的管线：抠像去白边、430/860、头像、缩略图、页首像、hs 脸高归一化（86px）。
+- 视频改用 make_motion_clip.py 从立绘生成，不再用半身 avatar 视频；CLIP_VERSION=v29。
+- 删除全部 Lapis 特殊处理：displayScale/moodMeta/bustMeta/stageFit/pageSrc 特殊分支、rinne.css lapis 规则、autoPool 特殊（自动换装十套同一逻辑）。
+- 脸核对：九套×七状态与原图做 SFace 相似度 + 接触表目检，gown/guide、gown/thinking、sport/imaging、qipao/error、suit/thinking 五张差异较大，已重生成并重建素材/视频。
+- 视频使用点核对：登录与数据库睡着页的 clip 与状态错位（thinking/error 时不播）已改为按状态自动配；其余使用点默认按状态配视频。功能页页首是专属半身像，只有浮动动画。

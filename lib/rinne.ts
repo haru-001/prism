@@ -1,10 +1,11 @@
 /**
- * 棱音的形象：九套服装 × 七个状态的立绘，外加每套服装六张功能页页首像（图库、渠道、用量、令牌、日志、设置）。
+ * 形象：棱音九套服装 + Lapis，共十套 × 七个状态的立绘，外加每套六张功能页页首像
+ * （图库、渠道、用量、令牌、日志、设置）。
  *
  * 图片都在 public/img/rinne/ 下，同域加载，文件名带内容哈希（可以长期缓存）。
- * 每套服装的每个状态是单独设计的动作，所以画布比例和连接点也按「服装 + 状态」各记一份，
- * 由 scripts/rinne/export_stage3.py 生成到 lib/rinne-assets.json。
- * 所有画布高度相同、人物身高一致，换装时人物大小不跳；舞台宽度跟着当前这张图的比例走。
+ * 每套的每个状态是单独设计的动作，所以画布比例和连接点也按「形象 + 状态」各记一份，
+ * 由 scripts/rinne/rebuild_headsize.py 生成到 lib/rinne-assets.json。
+ * 十套所有画布高度相同、人物身高一致，换装时人物大小不跳；舞台宽度跟着当前这张图的比例走。
  */
 import assets from "./rinne-assets.json";
 
@@ -21,14 +22,14 @@ export function isBust(size: StageSize) {
 export const MOODS: Mood[] = ["welcome", "guide", "thinking", "success", "error", "imaging", "waiting"];
 
 export const OUTFITS: { id: OutfitId; name: string; note: string }[] = [
-  { id: "suit", name: "干练职业装", note: "真丝衬衫 · 高开衩包臀裙" },
+  { id: "suit", name: "干练职业装", note: "真丝衬衫 · 包臀裙" },
   { id: "gown", name: "晚会礼服", note: "深V露背 · 高开衩长裙" },
-  { id: "summer", name: "清爽夏季", note: "短吊带露腰 · 牛仔热裤" },
+  { id: "summer", name: "清爽夏季", note: "短吊带 · 牛仔热裤" },
   { id: "home", name: "居家睡衣", note: "缎面吊带 · 蕾丝短裤" },
   { id: "trench", name: "秋日风衣", note: "敞开风衣 · 露腰短裤" },
-  { id: "qipao", name: "新中式", note: "挂脖露肩 · 腰部镂空短旗袍" },
-  { id: "bridal", name: "婚纱", note: "抹胸束身 · 前短后长纱裙" },
-  { id: "sport", name: "运动套装", note: "细肩带背心 · 百褶网球裙" },
+  { id: "qipao", name: "新中式", note: "挂脖露肩 · 短旗袍" },
+  { id: "bridal", name: "婚纱", note: "抹胸束身 · 前短后长" },
+  { id: "sport", name: "运动套装", note: "细肩带 · 百褶网球裙" },
   { id: "winter", name: "冬日针织", note: "露肩针织裙 · 过膝靴" },
   { id: "lapis", name: "Lapis · 青金石", note: "白色蕾丝 · 米色长裤" },
 ];
@@ -53,52 +54,67 @@ const ALT: Record<OutfitId, Record<Mood, string>> = {
   bridal: { welcome: "捧花微笑挥手", guide: "回眸示意", thinking: "低头看誓词卡", success: "抛捧花", error: "举着手机略带歉意", imaging: "举着相框", waiting: "整理头纱" },
   sport: { welcome: "边跑边挥手", guide: "伸手指方向", thinking: "拉伸时看运动手表", success: "跳起来握拳", error: "搭着毛巾举手机", imaging: "举着运动相机", waiting: "坐在跳箱上喝水" },
   winter: { welcome: "端着咖啡挥手", guide: "比着手势指路", thinking: "看手机思考", success: "跳起来比耶", error: "举着手机示意", imaging: "举着拍立得", waiting: "坐在长椅上捧着咖啡" },
-  lapis: { welcome: "伸个懒腰打招呼", guide: "光球引路", thinking: "戴着耳机用电脑", success: "捧着星星庆祝", error: "低头致歉", imaging: "光球作画", waiting: "安静待机" },
+  lapis: { welcome: "挥手打招呼", guide: "伸手引导", thinking: "托腮思考", success: "开心庆祝", error: "低头致歉", imaging: "专注作画", waiting: "安静站立" },
 };
 export function moodAlt(o: OutfitId, m: Mood) {
   return (o === "lapis" ? "Lapis " : "棱音") + ALT[o][m];
 }
 
-type MoodMeta = { ar: number; hx: number; hy: number };
+type MoodMeta = { ar: number; hx: number; hy: number; /** 图片横向偏移（以舞台高度为单位），裁掉透明边距后把人物对回容器中心 */ tx: number };
 /** f：WebP 的哈希 [舞台1x, 舞台2x, 小立绘1x, 小立绘2x, 头像1x, 头像2x]；a：AVIF 的哈希 [舞台1x, 舞台2x, 小立绘1x, 小立绘2x] */
-type Entry = MoodMeta & { bx: number; ty?: number; bw?: number; bc?: number; k?: number; f: string[]; a: string[] };
+type Entry = MoodMeta & { bx: number; ty?: number; bw?: number; bc?: number; k?: number; hs?: number; face?: number; f: string[]; a: string[] };
 type PageEntry = { ar: number; hx: number; hy: number; bx: number; f: string; a: string };
 const A = assets as unknown as {
-  tiers: { stage: [number, number]; mini: [number, number]; page?: number };
+  tiers: { stage: [number, number]; page?: number };
   outfits: Record<OutfitId, Record<Mood, Entry> & { thumb: string[]; pages?: Partial<Record<PageId, PageEntry>> }>;
 };
 
-/** 这套服装这个状态的画布比例（宽/高）和连接点（占宽、高的比例） */
+/**
+ * 头大小统一系数：每张立绘离线量了脸高（860 画布，目标 86px），hs = 86 / 实测脸高。
+ * 棱音九套显示时整图按 hs 缩放（脚底对齐），七个状态头一样大。
+ */
+export function headScale(o: OutfitId, m: Mood): number {
+  return A.outfits[o][m].hs ?? 1;
+}
+
+/** 实际显示缩放就是头大小统一系数，十套同一套逻辑。 */
+export function displayScale(o: OutfitId, m: Mood, bust = false): number {
+  void bust;
+  return headScale(o, m);
+}
+
+/** 这套形象这个状态的容器比例（画布比例 × 显示缩放）和连接点（hy 已换算到舞台坐标） */
 export function moodMeta(o: OutfitId, m: Mood): MoodMeta {
   const e = A.outfits[o][m];
-  return { ar: e.ar, hx: e.hx, hy: e.hy };
+  const s = displayScale(o, m);
+  return { ar: e.ar * s, hx: e.hx, hy: 1 - (1 - e.hy) * s, tx: 0 };
 }
 
 /**
- * 换装时舞台不动：同一状态下九套服装共用一个舞台宽度（取最宽那张），
+ * 换装时舞台不动：同一状态下十套服装共用一个舞台宽度（取最宽那张），
  * 图片在舞台里横向偏移，让头部中心落在同一条竖线上（九套头部位置的平均值，偏移不会让图片出舞台）。
  * 所有状态里最低的连接点（hyMax）给居中排版的页面预留高度，换装或换状态时整块不上下跳。
  */
-// Lapis 是半身构图、画布宽得多，不参与棱音的舞台宽度/连接点计算，免得换回棱音时舞台变宽
-const OUTFIT_IDS = (Object.keys(A.outfits) as OutfitId[]).filter((o) => o !== "lapis");
+const OUTFIT_IDS = Object.keys(A.outfits) as OutfitId[];
 const MOOD_IDS: Mood[] = ["welcome", "guide", "thinking", "success", "error", "imaging", "waiting"];
+const effAr = (o: OutfitId, m: Mood) => A.outfits[o][m].ar * displayScale(o, m);
 const STAGE_FIT = Object.fromEntries(
   MOOD_IDS.map((m) => {
-    const es = OUTFIT_IDS.map((o) => A.outfits[o][m]);
+    const es = OUTFIT_IDS.map((o) => ({ ar: effAr(o, m), bx: A.outfits[o][m].bx }));
     const arw = Math.max(...es.map((e) => e.ar));
     // 每张图居中放时头部的位置（以舞台高度为单位），取平均作目标
     const head = es.reduce((t, e) => t + (arw - e.ar) / 2 + e.ar * e.bx, 0) / es.length;
     return [m, { arw, head }];
   }),
 ) as Record<Mood, { arw: number; head: number }>;
-export const HY_MAX = Math.max(...OUTFIT_IDS.flatMap((o) => MOOD_IDS.map((m) => A.outfits[o][m].hy)));
+export const HY_MAX = Math.max(...OUTFIT_IDS.flatMap((o) => MOOD_IDS.map((m) => moodMeta(o, m).hy)));
 
 /** 舞台宽度（以显示高度为单位）和这张图在舞台里的横向偏移（同样以显示高度为单位） */
 export function stageFit(o: OutfitId, m: Mood): { arw: number; ox: number } {
   const e = A.outfits[o][m];
-  if (o === "lapis") return { arw: e.ar, ox: 0 };
+  const ar = effAr(o, m);
   const { arw, head } = STAGE_FIT[m];
-  const ox = Math.min(Math.max(head - e.ar * e.bx, 0), arw - e.ar);
+  const ox = Math.min(Math.max(head - ar * e.bx, 0), arw - ar);
   return { arw, ox: Math.round(ox * 10000) / 10000 };
 }
 
@@ -108,11 +124,11 @@ export function stageFit(o: OutfitId, m: Mood): { arw: number; ox: number } {
  * BUST_K：显示窗口占画布高度的比例（站姿约到腰，坐姿约到膝）。
  */
 export const BUST_K = 0.44;
-export function bustMeta(o: OutfitId, m: Mood): { ty: number; bx: number; bw: number; k: number } {
+export function bustMeta(o: OutfitId, m: Mood): { ty: number; bx: number; bw: number; k: number; ar: number } {
   const e = A.outfits[o][m];
   // bw / bc：手臂伸出、举着相机这类动作在 0.8 倍宽的窗口里会被切掉时，窗口加宽（最多 1.4 倍）并以人物整体居中（scripts/rinne 里离线算好）
-  // k：半身窗口占画布高度的比例。棱音是全身立绘取上半身（BUST_K）；Lapis 本来就是半身，整张入画（k=1）
-  return { ty: e.ty ?? 0.02, bx: e.bc ?? e.bx, bw: e.bw ?? 0.8, k: e.k ?? BUST_K };
+  // k：半身窗口占画布高度的比例，十套统一 BUST_K
+  return { ty: e.ty ?? 0.02, bx: e.bc ?? e.bx, bw: e.bw ?? 0.8, k: BUST_K, ar: e.ar };
 }
 
 /** 各尺寸档的显示高度：[桌面, 手机(≤560px)] */
@@ -125,7 +141,7 @@ export const STAGE_H: Record<StageSize, [number, number]> = {
   chat: [150, 124],
 };
 
-/** 图片文件的高度档（由 export_stage3.py 写进 rinne-assets.json）：舞台 430 / 860，小立绘 100 / 250 */
+/** 图片文件的高度档（由 rebuild_headsize.py 写进 rinne-assets.json）：舞台 430 / 860 */
 const STAGE_FILE_H = A.tiers.stage;
 
 function url(o: OutfitId, m: Mood, suffix: string, i: number) {
@@ -154,11 +170,12 @@ export interface FigureSrc {
 export function figureSrc(o: OutfitId, m: Mood, size: StageSize, mobileH?: number): FigureSrc {
   const { ar } = A.outfits[o][m];
   if (isBust(size)) {
-    // 半身：图片按 1/k 放大显示（棱音 k=BUST_K，Lapis 整张入画 k=1），用舞台档的 430 / 860 两档，小图不糊
+    // 半身：图片按 hs/k 放大显示（头大小和全身档一致），用舞台档的 430 / 860 两档，小图不糊
     const k = bustMeta(o, m).k;
+    const hs = displayScale(o, m, true);
     const [bd, bm] = STAGE_H[size];
-    const dh = Math.round(bd / k);
-    const mh = Math.round((mobileH ?? bm) / k);
+    const dh = Math.round((bd / k) * hs);
+    const mh = Math.round(((mobileH ?? bm) / k) * hs);
     const w1 = Math.round(STAGE_FILE_H[0] * ar);
     const w2 = Math.round(STAGE_FILE_H[1] * ar);
     return {
@@ -170,11 +187,12 @@ export function figureSrc(o: OutfitId, m: Mood, size: StageSize, mobileH?: numbe
       height: dh,
     };
   }
-  // 全身档（lg / md / sm）
+  // 全身档（lg / md / sm）：显示宽度 = 舞台高 × 画布比例 × 显示缩放
   const fileH = STAGE_FILE_H;
   const suf = "";
   const [hd, hm0] = STAGE_H[size];
   const hm = mobileH ?? hm0;
+  const s = displayScale(o, m);
   const w1 = Math.round(fileH[0] * ar);
   const w2 = Math.round(fileH[1] * ar);
   const i0 = 0;
@@ -182,9 +200,9 @@ export function figureSrc(o: OutfitId, m: Mood, size: StageSize, mobileH?: numbe
     src: url(o, m, suf, i0),
     srcSet: `${url(o, m, suf, i0)} ${w1}w, ${url(o, m, suf + "-2x", i0 + 1)} ${w2}w`,
     avifSrcSet: `${avifUrl(o, m, suf, i0)} ${w1}w, ${avifUrl(o, m, suf + "-2x", i0 + 1)} ${w2}w`,
-    sizes: `${BIG_H[size] ? `(min-width: 1280px) and (min-height: 820px) ${Math.round(BIG_H[size]! * ar)}px, ` : ""}(max-width: 560px) ${Math.round(hm * ar)}px, ${Math.round(hd * ar)}px`,
-    width: Math.round(hd * ar),
-    height: hd,
+    sizes: `${BIG_H[size] ? `(min-width: 1280px) and (min-height: 820px) ${Math.round(BIG_H[size]! * ar * s)}px, ` : ""}(max-width: 560px) ${Math.round(hm * ar * s)}px, ${Math.round(hd * ar * s)}px`,
+    width: Math.round(hd * ar * s),
+    height: Math.round(hd * s),
   };
 }
 
@@ -209,7 +227,6 @@ export function thumbSrc(o: OutfitId) {
  * 只有一档 360px 高的图（显示 180px 的 2 倍），AVIF + WebP。
  */
 export type PageId = "gallery" | "channels" | "usage" | "tokens" | "logs" | "settings";
-export const PAGE_IDS: PageId[] = ["gallery", "channels", "usage", "tokens", "logs", "settings"];
 const PAGE_ALT: Record<PageId, string> = {
   gallery: "举着一叠照片",
   channels: "正在接上网线",
@@ -227,13 +244,17 @@ export function pageSrc(o: OutfitId, p: PageId) {
   const e = pageMeta(o, p);
   if (!e) return null;
   const H = A.tiers.page ?? 360;
+  const fix = { ps: 1, trim: [0, 1] as [number, number] };
   return {
     webp: `/img/rinne/${oo}/page-${p}.${e.f}.webp`,
     avif: `/img/rinne/${oo}/page-${p}.${e.a}.avif`,
-    width: Math.round(H * e.ar),
-    height: H,
-    alt: (oo === "lapis" ? "Lapis" : "棱音" + PAGE_ALT[p]),
+    width: Math.round(H * e.ar * fix.ps),
+    height: Math.round(H * fix.ps),
+    alt: oo === "lapis" ? "Lapis" : "棱音" + PAGE_ALT[p],
     meta: e,
+    /** 显示缩放和横向裁切范围，RinnePageHead 用来算容器宽度和图片偏移 */
+    ps: fix.ps,
+    trim: fix.trim,
   };
 }
 
@@ -248,8 +269,6 @@ export function pageSrc(o: OutfitId, p: PageId) {
  *  - 春节前后（1 月 20 日–2 月 20 日）白天加入新中式；2 月 14 日、5 月 20 日晚上加入婚纱
  */
 export function autoPool(base: OutfitId, d: Date = new Date()): { slot: string; pool: OutfitId[] } {
-  // 选了 Lapis 就一直是 Lapis：自动换装只在棱音的服装之间换，不换角色
-  if (base === "lapis") return { slot: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}/lapis`, pool: ["lapis"] };
   const h = d.getHours();
   const wd = d.getDay();
   const mon = d.getMonth() + 1;
@@ -287,11 +306,6 @@ export function slotEndsAt(d: Date = new Date()): Date {
     e.setHours(6);
   } else e.setHours(next);
   return e;
-}
-
-/** 只按规则取一套（不随机），给服务端首屏或测试用：返回池子里的第一套 */
-export function autoOutfit(base: OutfitId, d: Date = new Date()): OutfitId {
-  return autoPool(base, d).pool[0];
 }
 
 /** 存在 cookie 里的形象设置（登录页、引导页还没有设置可读时用，登录后用来和服务端比新旧），格式 outfit|motion|show|auto|at */

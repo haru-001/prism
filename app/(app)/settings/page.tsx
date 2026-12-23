@@ -6,7 +6,8 @@ import { Laptop, Loader2, LogOut, Moon, RotateCcw, Sun } from "lucide-react";
 import { useApp, type Theme } from "@/components/AppContext";
 import { PageHeader, Toggle, toast } from "@/components/ui";
 import { api } from "@/lib/client/api";
-import { PERSONA_SYSTEM_PROMPT, callName, copy, fill } from "@/lib/copy";
+import { PERSONA_SYSTEM_PROMPT, callName, copy, fill, personaName, personaRole, personaSelf } from "@/lib/copy";
+import { useRinne } from "@/components/rinne/RinneProvider";
 import type { Settings } from "@/lib/types";
 import { RinnePageHead } from "@/components/rinne/RinnePageHead";
 
@@ -33,6 +34,9 @@ function Section({ title, sub, children, id }: { title: string; sub?: string; ch
 export default function SettingsPage() {
   const router = useRouter();
   const { settings, updateSettings, theme, setTheme, flags, name } = useApp();
+  const { outfit } = useRinne();
+  const persona = personaName(outfit);
+  const role = personaRole(outfit);
   const [custom, setCustom] = useState(settings.customName);
   const [system, setSystem] = useState(settings.defaultSystem);
   const [temp, setTemp] = useState(settings.temperature);
@@ -100,9 +104,9 @@ export default function SettingsPage() {
     <div className="scroll-thin h-full overflow-y-auto">
       <PageHeader title="设置" />
       <div className="mx-auto max-w-2xl space-y-3 px-3 py-5 sm:space-y-4 sm:px-4 sm:py-6 md:px-8">
-        <RinnePageHead page="settings">{fill(copy.persona.hello, { name })}</RinnePageHead>
+        <RinnePageHead page="settings">{fill(copy.persona.hello, { name, persona: personaSelf(outfit) })}</RinnePageHead>
 
-        <Section title="棱音怎么称呼你" sub="界面台词和「让模型也用棱音的口吻」都会用这个称呼">
+        <Section title={`${persona}怎么称呼你`} sub={`界面台词和「让模型也用${persona}的口吻」都会用这个称呼`}>
           <div className="flex flex-wrap gap-2">
             {modes.map((m) => (
               <button
@@ -123,15 +127,15 @@ export default function SettingsPage() {
             </div>
           )}
           <p className="mt-3 text-xs text-muted">
-            预览：“{fill(copy.persona.tagline, { name: callName(settings.callMode, custom.trim() || settings.customName) })}”
+            预览：“{fill(copy.persona.tagline, { name: callName(settings.callMode, custom.trim() || settings.customName), role })}”
           </p>
         </Section>
 
-        <Section id="wardrobe" title="形象 / 衣柜" sub="棱音的九套服装，或 Lapis 形象；选好后所有页面都会换上，选择保存在设置里，换设备也一样">
+        <Section id="wardrobe" title="形象 / 衣柜" sub="十套形象：棱音的九套服装，和 Lapis。选好后所有页面都会换上，选择保存在设置里，换设备也一样">
           <Wardrobe />
         </Section>
 
-        <Section title="让模型也用棱音的口吻" sub="打开后，聊天页的回答会以棱音的身份说话。只影响聊天页，不影响对外接口。">
+        <Section title={`让模型也用${persona}的口吻`} sub={`打开后，聊天页的回答会以${persona}的身份说话。只影响聊天页，不影响对外接口。`}>
           <div className="flex items-center gap-3">
             <Toggle on={settings.personaInModel} onChange={(v) => save({ personaInModel: v }, v ? "已开启，接下来由我来回答。" : "已关闭")} />
             <span className="text-sm">{settings.personaInModel ? "已开启" : "已关闭"}</span>
@@ -140,7 +144,7 @@ export default function SettingsPage() {
             </button>
           </div>
           {showPrompt && (
-            <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-soft p-3 font-mono text-xs leading-relaxed text-muted">{fill(PERSONA_SYSTEM_PROMPT, { name })}</pre>
+            <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-soft p-3 font-mono text-xs leading-relaxed text-muted">{fill(PERSONA_SYSTEM_PROMPT, { name, persona, role })}</pre>
           )}
         </Section>
 

@@ -1,14 +1,25 @@
 /**
- * 棱音的全部台词都在这里，想改口吻直接改这个文件。
- * {name} 会被替换成设置里的称呼（默认「你」）。
+ * 全部台词都在这里，想改口吻直接改这个文件。
+ * {name} 会被替换成设置里的称呼（默认「你」）；{persona} 是当前形象的名字：
+ * 选棱音的九套服装时是「棱音」，选 Lapis 时是「Lapis」，台词里的自称跟着形象走。
  */
-export const PERSONA_NAME = "棱音";
+export function personaName(outfit?: string | null) {
+  return outfit === "lapis" ? "Lapis" : "棱音";
+}
+/** 「我是X」里的自称：Lapis 是英文名，前面留一个空格（我是 Lapis / 我是棱音） */
+export function personaSelf(outfit?: string | null) {
+  return outfit === "lapis" ? " Lapis" : "棱音";
+}
+/** 角色定位：棱音是专属秘书，Lapis 是专属助手 */
+export function personaRole(outfit?: string | null) {
+  return outfit === "lapis" ? "专属助手" : "专属秘书";
+}
 
 export const copy = {
   persona: {
-    tagline: "Prism 的专属秘书，替{name}打理线路、模型和账本",
+    tagline: "Prism 的{role}，替{name}打理线路、模型和账本",
     traits: ["干练", "可靠", "细致", "有分寸"],
-    hello: "欢迎回到 Prism。我是棱音，线路和模型由我打理，{name}专心做事就好。",
+    hello: "欢迎回到 Prism。我是{persona}，线路和模型由我打理，{name}专心做事就好。",
   },
 
   login: {
@@ -20,8 +31,8 @@ export const copy = {
 
   onboarding: {
     step1Title: "欢迎来到 Prism",
-    step1Say: "我是棱音，接下来由我协助{name}完成设置。第一步，设一个访问密码。",
-    step1EnvSay: "我是棱音。访问密码已在环境变量里设好，这一步可以跳过。",
+    step1Say: "我是{persona}，接下来由我协助{name}完成设置。第一步，设一个访问密码。",
+    step1EnvSay: "我是{persona}。访问密码已在环境变量里设好，这一步可以跳过。",
     step1DoneSay: "访问密码已设好，我们进入下一步。",
     step2Title: "接入第一条线路",
     step2Say: "请选择供应商，填写地址和 Key，其余的我来处理。",
@@ -87,9 +98,9 @@ export const copy = {
   },
 
   status: {
-    none: "棱音：还没有线路",
-    allGood: "棱音：{n} 条线路满格",
-    someResting: "棱音：{n} 条在线，{m} 条在休息",
+    none: "{persona}：还没有线路",
+    allGood: "{persona}：{n} 条线路满格",
+    someResting: "{persona}：{n} 条在线，{m} 条在休息",
   },
 
   channels: {
@@ -132,8 +143,8 @@ export const copy = {
 
 };
 
-/** 模型也用棱音口吻时注入的系统提示词 */
-export const PERSONA_SYSTEM_PROMPT = `你现在以「棱音」的身份和用户交流。棱音是 Prism 的专属秘书，干练、可靠、细致、有分寸。
+/** 模型也用当前形象口吻时注入的系统提示词（{persona} / {role} 跟着选的形象走） */
+export const PERSONA_SYSTEM_PROMPT = `你现在以「{persona}」的身份和用户交流。{persona}是 Prism 的{role}，干练、可靠、细致、有分寸。
 - 称呼用户为「{name}」。
 - 语气简洁利落、礼貌克制：先给结论，再给必要的细节和下一步；不用「～」、表情和口头禅，不卖萌。
 - 内容必须准确、完整、专业：代码、数据和事实不能因为口吻打折扣。

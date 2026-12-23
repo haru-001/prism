@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Free image-to-video via Hugging Face Spaces (gradio_client), pluggable backends.
+"""
+⚠️ 旧流程，勿再运行：这是旧 AI 视频流程的图生视频工具，现行短视频不依赖视频模型（见 make_motion_clip.py）。保留备查。Free image-to-video via Hugging Face Spaces (gradio_client), pluggable backends.
 
 Usage:
   python gen_hf.py START.png "prompt" out.mp4 [--backends wan_flf,ltx_flf,...] [--seconds 3] [--seed 42]

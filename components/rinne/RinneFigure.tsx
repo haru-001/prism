@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { bustMeta, figureSrc, isBust, moodAlt, moodMeta, type Mood, type OutfitId, type StageSize } from "@/lib/rinne";
+import { bustMeta, displayScale, figureSrc, isBust, moodAlt, moodMeta, type Mood, type OutfitId, type StageSize } from "@/lib/rinne";
 import { preloadFigure } from "@/lib/client/rinne-load";
 import { useRinne } from "./RinneProvider";
 import { CLIP_MOOD, MOOD_CLIP, RinneClip, type ClipId } from "./RinneClip";
@@ -133,7 +133,7 @@ export function RinneFigure({
         const s = figureSrc(l.outfit, l.mood, size, mobileH);
         const first = i === 0 && l.key === 0;
         // 半身档：每层按自己这张图的头顶 / 头部中心定位（新旧两张动作不同）
-        const lb = bust ? { ...bustMeta(l.outfit, l.mood), ar: moodMeta(l.outfit, l.mood).ar } : null;
+        const lb = bust ? bustMeta(l.outfit, l.mood) : null;
         return (
           // <picture>：支持 AVIF 的浏览器取 AVIF（小约三成），其余取 WebP；两组都是同样的宽度档
           <picture key={l.key} className="rn-pic">
@@ -152,7 +152,7 @@ export function RinneFigure({
               loading={first && !priority ? "lazy" : "eager"}
               fetchPriority={first && priority ? "high" : undefined}
               className={`rn-layer ${l.phase === "enter" ? "rn-enter" : l.phase === "in" ? "rn-in" : inAt > i ? "rn-out" : ""}`}
-              style={{ transitionDuration: r.animate ? `${FADE_MS}ms` : "0ms", ...(lb ? { "--ty": lb.ty, "--bx": lb.bx, "--lar": lb.ar } : {}) } as React.CSSProperties}
+              style={{ transitionDuration: r.animate ? `${FADE_MS}ms` : "0ms", "--hs": displayScale(l.outfit, l.mood, bust), "--tx": moodMeta(l.outfit, l.mood).tx, ...(lb ? { "--ty": lb.ty, "--bx": lb.bx, "--lar": lb.ar } : {}) } as React.CSSProperties}
               ref={l.phase === "enter" ? (el) => onReady(l.key, el) : undefined}
               onTransitionEnd={l.phase === "in" ? () => finish(l.key) : undefined}
               data-rinne-img={`${l.outfit}/${l.mood}`}

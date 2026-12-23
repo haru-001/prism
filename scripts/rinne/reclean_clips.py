@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """
+⚠️ 旧流程，勿再运行：它处理的是旧 AI 视频那批短视频，现行短视频由 make_motion_clip.py / clean_lapis_clips.py 生成。保留备查。
 给已有的透明 WebM（AI 生成的那 27 段）逐帧去白边，原尺寸、原帧率重新编码，覆盖原文件。
 用法：python3 scripts/rinne/reclean_clips.py idle-blink login-wave image-done
 """

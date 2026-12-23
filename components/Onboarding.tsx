@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, Check, Eye, EyeOff, Loader2, Plus, Search } from "lucide-react";
 import { api } from "@/lib/client/api";
-import { copy, fill } from "@/lib/copy";
+import { copy, fill, personaSelf } from "@/lib/copy";
 import { normalizeBaseUrl } from "@/lib/models";
 import type { ChannelType, PublicChannel } from "@/lib/types";
 import { Brand, IdolAvatar } from "./Logo";
@@ -11,6 +11,7 @@ import { RinneScene } from "./rinne/RinneScene";
 import { MOOD_CLIP } from "./rinne/RinneClip";
 import { RinneBubble } from "./rinne/RinneBubble";
 import type { Mood } from "@/lib/rinne";
+import { useRinne } from "./rinne/RinneProvider";
 import { ProviderCards } from "./ProviderCards";
 import { CHANNEL_TYPES } from "@/lib/models";
 
@@ -27,6 +28,7 @@ function Tip({ children }: { children: React.ReactNode }) {
 
 
 export function Onboarding({ passwordMode, needSetupCode = false, channelCount, name }: { passwordMode: PwMode; needSetupCode?: boolean; channelCount: number; name: string }) {
+  const persona = personaSelf(useRinne().outfit);
   const [step, setStep] = useState(1);
   const [pwMode, setPwMode] = useState<PwMode>(passwordMode);
   const [existing, setExisting] = useState(channelCount);
@@ -179,10 +181,10 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
     step === 1 ? (
       <>
               {pwMode === "env"
-                ? copy.onboarding.step1EnvSay
+                ? fill(copy.onboarding.step1EnvSay, { persona })
                 : pwMode === "set"
                   ? copy.onboarding.step1DoneSay
-                  : fill(copy.onboarding.step1Say, { name })}
+                  : fill(copy.onboarding.step1Say, { name, persona })}
       </>
     ) : step === 2 ? (
       <>
@@ -222,7 +224,7 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
         clip={MOOD_CLIP[mood]}
         replay={mood === "thinking" ? 900 : 1400}
         link={
-          <RinneBubble tone={mood === "error" ? "bad" : mood === "success" ? "ok" : "normal"} title={`第 ${step} 步 / 共 4 步`}>
+          <RinneBubble tone={mood === "error" ? "bad" : mood === "success" ? "ok" : "normal"} title={`第 ${step} 步 / 共 3 步`}>
             {say}
           </RinneBubble>
         }
@@ -230,10 +232,10 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
       <div className="card w-full p-6 shadow-xl sm:p-8">
         <div className="mb-5 flex items-center justify-between">
           <Brand small />
-          <span className="text-xs text-muted">第 {step} 步 / 共 4 步</span>
+          <span className="text-xs text-muted">第 {step} 步 / 共 3 步</span>
         </div>
-        <div className="mb-6 grid grid-cols-4 gap-1.5">
-          {[1, 2, 3, 4].map((i) => (
+        <div className="mb-6 grid grid-cols-3 gap-1.5">
+          {[1, 2, 3].map((i) => (
             <span key={i} className={`h-1.5 rounded-full ${i <= step ? "grad" : "bg-rule"}`} />
           ))}
         </div>

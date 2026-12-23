@@ -22,6 +22,17 @@ export interface KV {
   hget<T>(key: string, field: string): Promise<T | null>;
   hdel(key: string, field: string): Promise<void>;
   hgetall<T>(key: string): Promise<Record<string, T>>;
+  /** 全量导出（完整备份用）：list 每项按「新→旧」排列；excludePrefixes 命中的键不导出，带过期时间的键也不导出 */
+  dump(excludePrefixes: string[]): Promise<KvDump>;
+  /** 全量覆盖恢复：删掉现有 prism: 键（keepPrefixes 命中的保留，如服务端备份索引），再写入 dump 的内容 */
+  replaceAll(data: KvDump, keepPrefixes: string[]): Promise<void>;
+}
+
+/** kv/hash/list 三类数据的全量快照（完整备份的骨架） */
+export interface KvDump {
+  kv: Record<string, unknown>;
+  hash: Record<string, Record<string, unknown>>;
+  list: Record<string, unknown[]>;
 }
 
 export const P = "prism:";
@@ -113,6 +124,46 @@ class PostgresKV implements KV {
     for (const r of rows) out[r.f] = parse<T>(r.v);
     return out;
   }
+  async dump(excludePrefixes: string[]): Promise<KvDump> {
+    const skip = (k: string) => excludePrefixes.some((x) => k.startsWith(x));
+    const [kvRows, hashRows, listRows] = await Promise.all([
+      q<Row[]>(`SELECT k, v FROM ${T.kv} WHERE k LIKE ? AND exp IS NULL`, [P + "%"]),
+      q<Row[]>(`SELECT k, f, v FROM ${T.hash} WHERE k LIKE ?`, [P + "%"]),
+      q<Row[]>(`SELECT k, v FROM ${T.list} WHERE k LIKE ? ORDER BY k, id DESC`, [P + "%"]),
+    ]);
+    const out: KvDump = { kv: {}, hash: {}, list: {} };
+    for (const r of kvRows) if (!skip(r.k)) out.kv[r.k] = parse(r.v);
+    for (const r of hashRows) if (!skip(r.k)) (out.hash[r.k] ??= {})[r.f] = parse(r.v);
+    for (const r of listRows) if (!skip(r.k)) (out.list[r.k] ??= []).push(parse(r.v));
+    return out;
+  }
+  async replaceAll(data: KvDump, keepPrefixes: string[]) {
+    const keep = keepPrefixes.map((x) => `k NOT LIKE ?`).join(" AND ");
+    const keepParams = keepPrefixes.map((x) => x + "%");
+    const where = keep ? `k LIKE ? AND ${keep}` : `k LIKE ?`;
+    await tx(async (run) => {
+      for (const t of [T.kv, T.hash, T.list]) await run(`DELETE FROM ${t} WHERE ${where}`, [P + "%", ...keepParams]);
+      const batch = async (table: string, cols: string, rows: unknown[][]) => {
+        for (let i = 0; i < rows.length; i += 200) {
+          const part = rows.slice(i, i + 200);
+          const ph = part.map(() => `(${cols.split(",").map(() => "?").join(", ")})`).join(", ");
+          await run(`INSERT INTO ${table} (${cols}) VALUES ${ph}`, part.flat());
+        }
+      };
+      await batch(T.kv, "k, v, exp", Object.entries(data.kv).map(([k, v]) => [k, J(v), null]));
+      await batch(
+        T.hash,
+        "k, f, v",
+        Object.entries(data.hash).flatMap(([k, h]) => Object.entries(h).map(([f, v]) => [k, f, J(v)])),
+      );
+      // list 在备份里是新→旧，插入时反过来（旧→新），自增 id 的顺序才和原来一致
+      await batch(
+        T.list,
+        "k, v",
+        Object.entries(data.list).flatMap(([k, arr]) => [...arr].reverse().map((v) => [k, J(v)])),
+      );
+    });
+  }
 }
 
 type Entry = { v: unknown; exp?: number };
@@ -199,7 +250,33 @@ class LocalKV implements KV {
   async hgetall<T>(key: string) {
     return structuredClone((this.raw(key) as Record<string, T>) || {});
   }
+  async dump(excludePrefixes: string[]): Promise<KvDump> {
+    this.load();
+    const out: KvDump = { kv: {}, hash: {}, list: {} };
+    for (const [k, e] of Object.entries(this.data)) {
+      if (!k.startsWith(P) || e.exp || excludePrefixes.some((x) => k.startsWith(x))) continue;
+      const v = structuredClone(e.v);
+      if (LOCAL_HASH_KEYS.has(k)) out.hash[k] = v as Record<string, unknown>;
+      else if (LOCAL_LIST_KEYS.has(k)) out.list[k] = v as unknown[];
+      else out.kv[k] = v;
+    }
+    return out;
+  }
+  async replaceAll(data: KvDump, keepPrefixes: string[]) {
+    this.load();
+    const next: Record<string, Entry> = {};
+    for (const [k, e] of Object.entries(this.data)) if (keepPrefixes.some((x) => k.startsWith(x))) next[k] = e;
+    for (const [k, v] of Object.entries(data.kv)) next[k] = { v: structuredClone(v) };
+    for (const [k, v] of Object.entries(data.hash)) next[k] = { v: structuredClone(v) };
+    for (const [k, v] of Object.entries(data.list)) next[k] = { v: structuredClone(v) };
+    this.data = next;
+    this.save();
+  }
 }
+
+/** 本地文件模式下 hash / list 和普通键都存在同一个 JSON 里，靠这张表区分（与 PostgreSQL 三张表对应） */
+const LOCAL_HASH_KEYS = new Set([P + "conv:meta", P + "usage", P + "logd"]);
+const LOCAL_LIST_KEYS = new Set([P + "gallery", P + "logs"]);
 
 /**
  * 很少变、但几乎每个请求都要读的配置（密码哈希、渠道、设置、引导进度、访问令牌、图库隐藏列表）
@@ -300,6 +377,14 @@ class CachedKV implements KV {
   }
   hgetall<T>(key: string) {
     return this.inner.hgetall<T>(key);
+  }
+  dump(excludePrefixes: string[]) {
+    return this.inner.dump(excludePrefixes);
+  }
+  async replaceAll(data: KvDump, keepPrefixes: string[]) {
+    await this.inner.replaceAll(data, keepPrefixes);
+    this.mem.clear();
+    for (const k of HOT_KEYS) if (k in data.kv) this.prime(k, data.kv[k]);
   }
 }
 

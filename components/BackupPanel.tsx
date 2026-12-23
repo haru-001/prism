@@ -6,6 +6,7 @@ import { useApp } from "./AppContext";
 import { IdolSay, toast } from "./ui";
 import { api } from "@/lib/client/api";
 import { copy } from "@/lib/copy";
+import FullBackupPanel from "./FullBackupPanel";
 
 const SECTIONS = [
   { k: "channels", l: "渠道" },
@@ -222,6 +223,10 @@ export default function BackupPanel() {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="border-t border-rule pt-4">
+        <FullBackupPanel />
       </div>
     </div>
   );

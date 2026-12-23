@@ -3,7 +3,7 @@ import type { IChatEvent, IChatRequest, IUsage, LogEntry } from "../../types";
 import { authToken, modelAllowed, tokenDeny, type Deny, type TokenCtx } from "../tokens";
 import { captured, newCtx, type ReqCtx } from "./capture";
 import { addLog, listChannels } from "../store";
-import { persistRemoteImage, resolveImage, saveBase64Image, saveFile } from "../files";
+import { persistRemoteImage, resolveImage, saveBase64Image } from "../files";
 import { absoluteImageUrl, publicOrigin } from "../imgurl";
 import { adapterChat, adapterImage } from "./adapters";
 import { openaiHeaders, openaiUrl } from "./adapters/openai";

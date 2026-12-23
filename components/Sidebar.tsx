@@ -9,7 +9,8 @@ import { Brand } from "./Logo";
 import { useApp } from "./AppContext";
 import { api } from "@/lib/client/api";
 import { dropConv, prefetchConv } from "@/lib/client/convCache";
-import { copy, fill } from "@/lib/copy";
+import { copy, fill, personaName } from "@/lib/copy";
+import { useRinne } from "./rinne/RinneProvider";
 import type { ConversationMeta } from "@/lib/types";
 
 const NAV = [
@@ -37,14 +38,15 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
 
+  const persona = personaName(useRinne().outfit);
   const enabled = channels.filter((c) => c.enabled);
   const resting = enabled.filter((c) => c.autoDisabled).length;
   const online = enabled.length - resting;
   const status = !enabled.length
-    ? copy.status.none
+    ? fill(copy.status.none, { persona })
     : resting
-      ? fill(copy.status.someResting, { n: online, m: resting })
-      : fill(copy.status.allGood, { n: online });
+      ? fill(copy.status.someResting, { n: online, m: resting, persona })
+      : fill(copy.status.allGood, { n: online, persona });
 
   async function remove(id: string) {
     if (!confirm("删除这个对话？")) return;
