@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { RinneScene } from "@/components/rinne/RinneScene";
+import { RinneBubble } from "@/components/rinne/RinneBubble";
 import { fill } from "@/lib/copy";
 import { dbCopy } from "@/lib/copy-db";
 import type { DbDownKind } from "@/lib/dbdown";
@@ -40,24 +41,17 @@ export function DbSleeping({ kind = "down", overlay = false, onClose }: { kind?:
   const title = cur === "busy" ? t.busyTitle : cur === "config" ? t.configTitle : t.title;
   const say = cur === "busy" ? t.busySay : cur === "config" ? t.configSay : t.say;
 
+  // 标题和台词进气泡（和她相连），步骤卡放在气泡下方：手机上卡片占满整行，不被舞台挤窄
   const card = (
     <div data-testid="db-sleeping" role="alert" className="w-full max-w-lg rounded-2xl border border-rule bg-card p-6 shadow-xl">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg font-bold">
-            {title}
-          </h1>
-          <p className="mt-1 text-sm text-muted">{say}</p>
-        </div>
-      </div>
       {cur === "down" && (
-        <ol className="mt-5 list-decimal space-y-2 pl-5 text-sm">
+        <ol className="list-decimal space-y-2 pl-5 text-sm">
           {t.steps.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ol>
       )}
-      <p className="mt-4 text-xs text-muted">{t.apiNote}</p>
+      <p className={`${cur === "down" ? "mt-4 " : ""}text-xs text-muted`}>{t.apiNote}</p>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <button type="button" className="btn-primary" onClick={retry} disabled={busy} data-testid="db-retry">
           {busy ? t.retrying : t.retry}
@@ -72,13 +66,31 @@ export function DbSleeping({ kind = "down", overlay = false, onClose }: { kind?:
     </div>
   );
 
-  // 棱音站在右边：休眠是端着东西静候，连接数满是思考，配置不对是报错；四步清单那一侧接到她手边
+  // 棱音站在右边：休眠是端着东西静候，连接数满是思考，配置不对是报错；气泡接到她手边
   const scene = (
-    <div className="w-full max-w-4xl">
-      <RinneScene mood={cur === "busy" ? "thinking" : cur === "config" ? "error" : "waiting"} size="md" ly={60} steady mobfull testId="db-sleeping-scene" replay={1400} link={card} />
+    <div className="m-auto w-full max-w-4xl">
+      <RinneScene
+        mood={cur === "busy" ? "thinking" : cur === "config" ? "error" : "waiting"}
+        size="md"
+        ly={44}
+        steady
+        mobfull
+        testId="db-sleeping-scene"
+        replay={1400}
+        link={
+          <div className="w-full max-w-lg">
+            <RinneBubble tone={cur === "config" ? "bad" : "normal"} title={<h1 className="text-base font-bold">{title}</h1>}>
+              {say}
+            </RinneBubble>
+          </div>
+        }
+      >
+        {card}
+      </RinneScene>
     </div>
   );
+  // m-auto 居中：内容比屏幕高时（手机上气泡+舞台+卡片竖排）顶部不会被裁掉、滚不到
   if (overlay)
-    return <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/40 p-4 backdrop-blur-sm">{scene}</div>;
-  return <div className="flex min-h-dvh items-center justify-center p-4">{scene}</div>;
+    return <div className="fixed inset-0 z-[100] flex overflow-y-auto bg-black/40 p-4 backdrop-blur-sm">{scene}</div>;
+  return <div className="flex min-h-dvh p-4">{scene}</div>;
 }

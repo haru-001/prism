@@ -145,10 +145,12 @@ export function toast(text: string, kind: ToastItem["kind"] = "info") {
 }
 
 export function Toaster() {
+  const { show } = useRinne();
   const [items, setItems] = useState<ToastItem[]>([]);
   useEffect(() => {
     const on = (t: ToastItem) => {
-      setItems((x) => [...x, t]);
+      // 最多同时叠 3 条，连续触发时旧的先让位，不遮住页首操作区
+      setItems((x) => [...x, t].slice(-3));
       setTimeout(() => setItems((x) => x.filter((i) => i.id !== t.id)), 3200);
     };
     listeners.add(on);
@@ -162,14 +164,14 @@ export function Toaster() {
         <div
           key={t.id}
           role="status"
-          className={`pointer-events-auto flex items-end gap-1 overflow-hidden rounded-xl border border-rule bg-card pr-4 text-sm shadow-lg ${t.fig ? "" : "pl-4"} ${
+          className={`pointer-events-auto flex max-w-[calc(100vw-24px)] items-end gap-1 overflow-hidden rounded-xl border border-rule bg-card pr-4 text-sm shadow-lg ${t.fig && show ? "" : "pl-4"} ${
             t.kind === "err" ? "text-bad" : t.kind === "ok" ? "text-ok" : "text-ink"
           }`}
           data-testid="toast"
         >
           {/* toast 配一张小立绘（150px 档的专用小图，不拿大图缩小） */}
-          {t.fig ? <RinneFigure mood={t.kind === "err" ? "error" : t.kind === "ok" ? "success" : "guide"} size="xs" className="rn-toast-fig shrink-0" standalone /> : null}
-          <span className={`max-w-[60vw] sm:max-w-xs ${t.fig ? "mb-4" : "my-3"}`}>{t.text}</span>
+          {t.fig && show ? <RinneFigure mood={t.kind === "err" ? "error" : t.kind === "ok" ? "success" : "guide"} size="xs" className="rn-toast-fig shrink-0" standalone /> : null}
+          <span className={`min-w-0 max-w-[60vw] break-words sm:max-w-xs ${t.fig && show ? "mb-4" : "my-3"}`}>{t.text}</span>
         </div>
       ))}
     </div>

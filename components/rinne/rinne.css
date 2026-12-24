@@ -197,10 +197,15 @@
 .rn-fig.rn-toast-fig { --H: 96px; }
 .rn-fig.rn-bar-fig { --H: 84px; border-radius: 12px; }
 .rn-fig.rn-chat-fig { --H: 150px; }
+/* 宽动作的半身窗口（bw 最大 1.35，婚纱）封顶宽度：人物高度不变，只裁掉两侧，内容栏不被挤窄 */
+.rn-fig.rn-toast-fig { max-width: 104px; }
+.rn-fig.rn-side-fig { max-width: 96px; }
+.rn-fig.rn-peek-fig { max-width: 72px; }
 @media (max-width: 560px) {
-  .rn-fig.rn-toast-fig { --H: 84px; }
+  .rn-fig.rn-toast-fig { --H: 84px; max-width: 84px; }
   .rn-fig.rn-bar-fig { --H: 64px; }
   .rn-fig.rn-chat-fig { --H: 124px; }
+  .rn-inl > .rn-fig { max-width: 34vw; }
 }
 
 /* 思考时接在她平板上的进度条 */
@@ -291,10 +296,10 @@
 .rn-msg-badge .rn-avatar { box-shadow: none; }
 
 /* 输入框探头提示：从输入框右上沿探出半身 */
-.rn-peek { position: absolute; right: 14px; bottom: 100%; z-index: 5; display: flex; align-items: flex-end; gap: 6px; pointer-events: none; }
+.rn-peek { position: absolute; right: 14px; bottom: 100%; z-index: 5; display: flex; align-items: flex-end; gap: 6px; max-width: calc(100vw - 24px); pointer-events: none; }
 .rn-peek > * { pointer-events: auto; }
-.rn-peek-fig { flex: none; }
-.rn-peek-tip { margin-bottom: 18px; max-width: 240px; border-radius: 14px 14px 4px 14px; background: var(--card, #fff); border: 1px solid var(--rule, #e5e5ea); padding: 8px 10px; font-size: 12.5px; line-height: 1.5; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
+.rn-peek-fig { flex: none; pointer-events: none; }
+.rn-peek-tip { margin-bottom: 18px; max-width: min(240px, calc(100vw - 118px)); border-radius: 14px 14px 4px 14px; background: var(--card, #fff); border: 1px solid var(--rule, #e5e5ea); padding: 8px 10px; font-size: 12.5px; line-height: 1.5; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
 .rn-peek[data-anim="1"] .rn-peek-fig { animation: rn-peek-up .45s cubic-bezier(.2,.9,.3,1.2) both; }
 .rn-peek[data-anim="1"] .rn-peek-tip { animation: rn-fade-in .3s .25s both; }
 @keyframes rn-peek-up { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }

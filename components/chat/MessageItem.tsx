@@ -117,10 +117,10 @@ export function ImageGrid({
   );
 }
 
-export function Coach({ children, onOk }: { children: React.ReactNode; onOk: () => void }) {
+export function Coach({ children, onOk, mood = "welcome" }: { children: React.ReactNode; onOk: () => void; mood?: Mood }) {
   return (
     <div className="coach">
-      <IdolAvatar size={26} />
+      <IdolAvatar size={26} mood={mood} />
       <div className="flex-1">{children}</div>
       <button className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold hover:bg-white/25" onClick={onOk}>
         {C.chat.gotIt}
@@ -396,7 +396,7 @@ export function MessageItem({
           })()}
         {m.error && firstErrorTip && (
           <div className="mt-2">
-            <Coach onOk={() => onFirstErrorSeen?.()}>
+            <Coach mood="error" onOk={() => onFirstErrorSeen?.()}>
               {/* 以前直接显示模板，界面上会露出「{name}」；没有「去修复」按钮时也不该让人去点它 */}
               {m.error.fix === "channels" ? fill(C.errors.firstErrorTip, { name: callName }) : m.mode === "video" ? "原因已经写在上面。配额用完可以换智谱 CogVideoX-Flash，超时可以把时长调短再试。" : C.errors.firstErrorTipRetry}
             </Coach>

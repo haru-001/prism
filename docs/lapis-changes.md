@@ -83,3 +83,16 @@
 - 删除全部 Lapis 特殊处理：displayScale/moodMeta/bustMeta/stageFit/pageSrc 特殊分支、rinne.css lapis 规则、autoPool 特殊（自动换装十套同一逻辑）。
 - 脸核对：九套×七状态与原图做 SFace 相似度 + 接触表目检，gown/guide、gown/thinking、sport/imaging、qipao/error、suit/thinking 五张差异较大，已重生成并重建素材/视频。
 - 视频使用点核对：登录与数据库睡着页的 clip 与状态错位（thinking/error 时不播）已改为按状态自动配；其余使用点默认按状态配视频。功能页页首是专属半身像，只有浮动动画。
+
+## v2_12 婚纱抠像重做 + 十套身高/脸高对齐
+
+- 婚纱过曝根因：纯白化把白色婚纱低饱和亮像素整片压成死白，褶皱/蕾丝细节全丢。
+  重做抠像（scripts/rinne/fix_bridal_height.py）：原图 RGB + isnet alpha
+  （rembg 输出 RGB 在半透明区被压暗，不能用），蕾丝按纹理给不透明 alpha、
+  头纱 0.8 半透明，保留褶皱明暗；拖尾裁 ar≈0.58 边缘渐隐，去地面反光与絮边。
+- 身高：十套头身比本身不一致（显示身高 396–423、脸高 41.7–44.4），
+  只调统一缩放无法同时对齐。头部缩放与颈下竖向缩放各分担一半修正
+  （最大约 ±4%），迭代实测（多尺度中位脸）到身高/脸高比统一，
+  欢迎状态十套显示身高 406、脸高约 43（舞台 430 档），头顶脚底齐平。
+- 全面核对修复：trench/welcome 透明残影、home/success 短裤色差、lapis/imaging 脸部光晕；
+  70 段视频 + Safari 回退全部重生成，CLIP_VERSION=v212。

@@ -131,7 +131,7 @@ export default function SettingsPage() {
           </p>
         </Section>
 
-        <Section id="wardrobe" title="形象 / 衣柜" sub="十套形象：棱音的九套服装，和 Lapis。选好后所有页面都会换上，选择保存在设置里，换设备也一样">
+        <Section id="wardrobe" title="形象 / 衣柜" sub="十套形象，选好后所有页面都会换上，换设备也一样">
           <Wardrobe />
         </Section>
 

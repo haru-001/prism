@@ -109,7 +109,6 @@ export default function ChannelsPage() {
     <div className="scroll-thin h-full overflow-y-auto">
       <PageHeader
         title="渠道"
-        sub="上游线路：同一个模型按优先级走，失败自动切换"
         right={
           <div className="flex gap-2">
             {channels.length > 0 && (

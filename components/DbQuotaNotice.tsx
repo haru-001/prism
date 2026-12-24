@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppContext";
 import { RinneFigure } from "@/components/rinne/RinneFigure";
+import { useRinne } from "@/components/rinne/RinneProvider";
 import { fill } from "@/lib/copy";
 import { dbCopy } from "@/lib/copy-db";
 import { fmtPct } from "@/lib/client/format";
@@ -16,6 +17,7 @@ const KEY = "prism.dbQuotaDismissed";
  */
 export function DbQuotaNotice() {
   const { db } = useApp();
+  const { show } = useRinne();
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
     const t = Number(localStorage.getItem(KEY) || 0);
@@ -25,9 +27,13 @@ export function DbQuotaNotice() {
   const pct = fmtPct(db.ratio);
   return (
     <div data-testid="db-quota-notice" role="status" className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-3">
-      <div className="pointer-events-auto flex max-w-xl items-center gap-3 rounded-2xl border border-rule bg-card px-3 py-2 text-sm shadow-lg">
-        <RinneFigure mood="waiting" size="bar" className="rn-bar-fig -my-1 shrink-0" standalone />
-        <span className="min-w-0 flex-1">{fill(dbCopy.dbQuota.warn, { pct })}</span>
+      <div className="pointer-events-auto flex w-full max-w-xl items-center gap-3 rounded-2xl border border-rule bg-card px-3 py-2 text-sm shadow-lg">
+        {show && (
+          <div className="hidden shrink-0 min-[420px]:block">
+            <RinneFigure mood="waiting" size="bar" className="rn-bar-fig -my-1" standalone />
+          </div>
+        )}
+        <span className="min-w-0 flex-1 break-words">{fill(dbCopy.dbQuota.warn, { pct })}</span>
         <Link href="/settings#db" className="btn-primary shrink-0 !px-3 !py-1 text-xs" onClick={() => setHidden(true)}>
           {dbCopy.dbQuota.goClean}
         </Link>

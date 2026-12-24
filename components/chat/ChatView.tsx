@@ -821,18 +821,21 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                   size="md"
                   ly={34}
                   priority
+                  mobfull
                   testId="chat-empty-scene"
                   clip="guide-point"
                   replay={1400}
                   link={
                     <RinneBubble title={rinneOutfit === "lapis" ? "我是 Lapis，你的专属助手。" : "我是棱音，您的专属秘书。"}>
-                      <p className="mb-3">{fill(copy.chat.emptyNoChannel, { name })}</p>
-                      <Link href="/channels" className="btn-primary btn-sm">
-                        去接入线路
-                      </Link>
+                      {fill(copy.chat.emptyNoChannel, { name })}
                     </RinneBubble>
                   }
-                />
+                >
+                  {/* 按钮放在气泡下方：手机上占满整行，不挤在气泡的窄栏里 */}
+                  <Link href="/channels" className="btn-primary w-full sm:w-auto">
+                    去接入线路
+                  </Link>
+                </RinneScene>
               ) : (
                 <RinneScene
                   mood="welcome"

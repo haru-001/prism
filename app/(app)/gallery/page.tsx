@@ -141,7 +141,6 @@ export default function GalleryPage() {
     <div className="scroll-thin h-full overflow-y-auto">
       <PageHeader
         title="图库"
-        sub={items ? (videos ? (items.length > videos ? `共 ${items.length - videos} 张图、${videos} 段视频` : `共 ${videos} 段视频`) : `共 ${items.length} 张`) : undefined}
         right={
           items && items.length > 0 ? (
             <div className="flex items-center gap-2">

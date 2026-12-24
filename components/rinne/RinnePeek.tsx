@@ -46,7 +46,7 @@ export function RinnePeek({ input, busy }: { input: string; busy: boolean }) {
       <div className="rn-peek-tip">
         <div className="flex items-start gap-1.5">
           <span className="flex-1">{TIPS[tip]}</span>
-          <button className="shrink-0 text-muted hover:text-ink" aria-label="关闭提示" onClick={() => setVisible(false)}>
+          <button className="-mr-1 -mt-1 shrink-0 rounded-md p-1.5 text-muted hover:text-ink" aria-label="关闭提示" onClick={() => setVisible(false)}>
             <X size={13} />
           </button>
         </div>

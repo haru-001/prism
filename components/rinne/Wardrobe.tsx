@@ -92,7 +92,7 @@ export function Wardrobe() {
             <Toggle on={auto} onChange={(v) => setPrefs({ auto: v })} />
             <span>
               按时段自动换装（默认开）
-              <span className="block text-xs text-muted">按时段和季节挑几套合适的，每次打开随机换一套（尽量不和上次重复）：深夜居家，周末运动或便装，周五、周六晚上礼服或旗袍；工作日白天在选中的那套、职业装和当季服装里换。开着时手动点一套，会先穿到这个时段结束再恢复自动。</span>
+              <span className="block text-xs text-muted">按时段和季节随机挑一套（尽量不和上次重复）：深夜居家，周末运动或便装，周五、周六晚上礼服或旗袍，工作日白天在选中的、职业装和当季服装里换。手动点一套会保持到本时段结束。</span>
               {auto && until && (
                 <span className="mt-1 block text-xs text-[var(--acc)]" data-testid="wardrobe-pinned">
                   手动换上的这套会保持到 {until}，之后恢复自动换装
@@ -101,14 +101,13 @@ export function Wardrobe() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted">换装动效</span>
+            <span className="text-muted">换装动效<span className="text-xs">（跟随系统时尊重系统的「减少动态效果」）</span></span>
             {MOTIONS.map((m) => (
               <button key={m.v} type="button" className={`chip px-3 py-1 text-xs ${motion === m.v ? "chip-on" : ""}`} onClick={() => setPrefs({ motion: m.v })}>
                 {m.t}
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted">「跟随系统」时，系统开了「减少动态效果」就直接替换，不做淡入。</p>
         </div>
       </div>
     </div>

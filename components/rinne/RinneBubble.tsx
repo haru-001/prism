@@ -15,7 +15,7 @@ export function RinneBubble({
 }) {
   const border = tone === "bad" ? "border-bad/40" : tone === "ok" ? "border-ok/40" : "border-rule";
   return (
-    <div className={`rounded-2xl rounded-tr-md border ${border} bg-card px-4 py-3 text-sm leading-relaxed shadow-sm ${className}`} data-rinne-say="">
+    <div className={`rounded-2xl rounded-tr-md border ${border} bg-card px-4 py-3 text-sm leading-relaxed break-words shadow-sm ${className}`} data-rinne-say="">
       {title ? <div className="mb-1 text-[13px] font-semibold">{title}</div> : null}
       <div aria-live="polite">{children}</div>
     </div>

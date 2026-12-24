@@ -39,6 +39,7 @@ export function LoginForm() {
   return (
     <div className="flex min-h-dvh items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-3xl">
+        {/* 气泡和她相连，表单放在气泡下方：手机上表单占满整行，不被舞台挤窄（和引导页同一版式） */}
         <RinneScene
           mood={mood}
           size="lg"
@@ -48,8 +49,11 @@ export function LoginForm() {
           mobfull
           testId="login-scene"
           link={
-            <div className="flex w-full max-w-sm flex-col gap-3">
+            <div className="w-full max-w-sm">
               <RinneBubble tone={err ? "bad" : "normal"}>{err || say}</RinneBubble>
+            </div>
+          }
+        >
           <form onSubmit={submit} className="card w-full max-w-sm p-6 shadow-xl">
             <Brand small />
             <h1 className="mt-3 text-xl font-bold">{copy.login.title}</h1>
@@ -75,9 +79,7 @@ export function LoginForm() {
               <LogIn size={16} /> {busy ? "登录中…" : "登录"}
             </button>
           </form>
-            </div>
-          }
-        />
+        </RinneScene>
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ type PwMode = "env" | "set" | "none";
 function Tip({ children }: { children: React.ReactNode }) {
   return (
     <div className="mt-2 flex items-start gap-2 text-xs leading-relaxed text-muted">
-      <IdolAvatar size={20} />
+      <IdolAvatar size={20} mood="guide" />
       <span className="pt-0.5">{children}</span>
     </div>
   );
@@ -207,7 +207,7 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
     );
   // 第 1 步欢迎；第 2 步摊手引导、连接时思考；第 3 步取到模型是完成，取不到是报错
   const mood: Mood =
-    step === 1 ? "welcome" : step === 2 ? (busy ? "thinking" : err ? "error" : "guide") : fetchErr || err ? "error" : busy ? "thinking" : "success";
+    step === 1 ? (err ? "error" : "welcome") : step === 2 ? (busy ? "thinking" : err ? "error" : "guide") : fetchErr || err ? "error" : busy ? "thinking" : "success";
 
   return (
     <div className="flex min-h-dvh justify-center px-4 py-6 sm:items-center sm:py-8">
@@ -230,9 +230,9 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
         }
       >
       <div className="card w-full p-6 shadow-xl sm:p-8">
-        <div className="mb-5 flex items-center justify-between">
+        {/* 步数只在气泡标题和下面的进度条里出现，不在卡片里再重复一遍 */}
+        <div className="mb-5">
           <Brand small />
-          <span className="text-xs text-muted">第 {step} 步 / 共 3 步</span>
         </div>
         <div className="mb-6 grid grid-cols-3 gap-1.5">
           {[1, 2, 3].map((i) => (
