@@ -102,7 +102,7 @@ function SettingsNav({ rootRef }: { rootRef: React.RefObject<HTMLDivElement | nu
 
   return (
     <nav aria-label="设置分区" className="sticky top-14 z-10 border-b border-rule bg-ground/90 backdrop-blur-md">
-      <div ref={barRef} className="scroll-thin flex items-center gap-1 overflow-x-auto px-3 py-2 sm:px-4 md:px-8">
+      <div ref={barRef} className="scroll-thin scroll-fade-x flex items-center gap-1 overflow-x-auto px-3 py-2 pr-8 sm:px-4 md:px-8">
         {NAV.map((g, gi) => (
           <span key={g.g} className="flex shrink-0 items-center gap-1">
             {gi > 0 && <span className="mx-1 h-4 w-px bg-rule" aria-hidden />}

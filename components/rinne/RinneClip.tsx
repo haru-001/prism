@@ -9,9 +9,10 @@ import durations from "@/lib/clip-durations.json";
  * 播放中隐藏静态图（立绘和视频都是透明图，同时显示会叠出两只手，形成残影），播完或暂停立刻隐藏视频、换回静态图。
  * - idle-blink（等待）、login-wave（欢迎）、image-done（成功）、guide-point（指路）、
  *   think-loop（思考）、error-sorry（出错）、imaging-work（生图）
- * - 棱音七段全部由 scripts/rinne/make_motion_clip.py 用静态立绘形变生成（每套标志性动作不同：
- *   裙摆行波/扭腰/转身/捧花圆周/弹跳压缩/伸懒腰/点头拍点等，人物高 860 与 2x 立绘一致）：
- *   不用 AI 视频，脸、手、头发不会逐帧变形；十套同一套生成方式。
+ * - 棱音七段全部由 scripts/rinne/make_motion_clip.py 用静态立绘生成（v3_7 平滑版：
+ *   头部/脸完全静止不形变，只动头部以下——呼吸、肩臂随躯干轻摆、裙摆柔和摆动，
+ *   单周期慢摆不抖；每套幅度/方向/呼吸深浅不同，人物高 860 与 2x 立绘一致）：
+ *   不用 AI 视频，十套同一套生成方式。
  *   CLIP_FILES 记录实际存在的文件，没有的直接不渲染，不会去请求 404
  * - 视频画布比立绘左右各宽 CLIP_PAD_X、顶部高 CLIP_PAD_TOP（按立绘画布高比例的透明边距，
  *   给大动作留空间，不裁手/裙摆）；下面 style 按同样比例放大视频层，人物显示大小/位置
@@ -20,7 +21,7 @@ import durations from "@/lib/clip-durations.json";
  * - 进入视口才加载和播放（对话里有很多思考 / 出错气泡时不会一起下载），离开视口暂停
  * - replay：播完隔多少毫秒再播一次（默认约 1.4 秒，人物基本一直在动）
  * - Safari 的 VP9 透明支持不稳定，改播同名动图 WebP 回退版（scripts/rinne/make_safari_clips.py 生成，
- *   高 456、15fps、q65、只播一遍）；播完时机靠 lib/clip-durations.json 里的时长算
+ *   高 456、q50、15fps（bridal/gown 12fps）、只播一遍）；播完时机靠 lib/clip-durations.json 里的时长算
  * - 不播的情况：关掉动效 / 系统减少动态效果、省流量模式、加载出错，这时只剩静态图
  */
 export type ClipId = "idle-blink" | "login-wave" | "image-done" | "guide-point" | "think-loop" | "error-sorry" | "imaging-work";
@@ -38,7 +39,7 @@ export const MOOD_CLIP: Partial<Record<Mood, ClipId>> = Object.fromEntries(Objec
 
 /** public/img/rinne/clips/<outfit>/<clip>.webm 实际存在的文件。补拍一段就在这里加一项，并重跑 scripts/rinne/make_safari_clips.py 出回退版 */
 /** 视频文件名不带哈希、又被 immutable 缓存一年：换了视频内容必须改这个版本号，否则老用户一直播旧视频 */
-const CLIP_VERSION = "v36";
+const CLIP_VERSION = "v39";
 /** 视频画布透明边距（占立绘画布高）：左右各一份、顶部一份，与 make_motion_clip.py 的 PAD_X_FRAC / PAD_TOP_FRAC 同步 */
 const CLIP_PAD_X = 0.06;
 const CLIP_PAD_TOP = 0.045;
@@ -93,7 +94,7 @@ function clipMode(): ClipMode {
   return support;
 }
 
-export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; outfit: OutfitId; bust: boolean; replay?: number }) {
+export function RinneClip({ clip, outfit, bust, replay = 0, flip = false }: { clip: ClipId; outfit: OutfitId; bust: boolean; replay?: number; flip?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [mode, setMode] = useState<ClipMode>(null);
@@ -278,7 +279,8 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
           width: `calc(var(--H) / var(--k) * ${hs} * ${lb.ar + 2 * CLIP_PAD_X})`,
           height: `calc(var(--H) / var(--k) * ${hs} * ${1 + CLIP_PAD_TOP})`,
           top: `calc(var(--H) * 0.05 - var(--H) / var(--k) * ${hs} * ${lb.ty + CLIP_PAD_TOP})`,
-          left: `calc(50% - var(--H) / var(--k) * ${hs} * ${lb.ar * lb.bx + CLIP_PAD_X})`,
+          // 镜像时半身窗口的对齐点同步镜像（bx → 1-bx），人物位置不变、只换朝向
+          left: `calc(50% - var(--H) / var(--k) * ${hs} * ${lb.ar * (flip ? 1 - lb.bx : lb.bx) + CLIP_PAD_X})`,
         }
       : { width: "auto", height: `calc(100% * ${1 + CLIP_PAD_TOP})` }),
   } as unknown as React.CSSProperties;
@@ -288,7 +290,7 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
       <img
         ref={imgRef}
         key={`${outfit}/${clip}`}
-        className="rn-layer rn-clip"
+        className={`rn-layer rn-clip ${flip ? "rn-flip" : ""}`}
         alt=""
         aria-hidden="true"
         draggable={false}
@@ -300,7 +302,7 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
     <video
       ref={ref}
       key={`${outfit}/${clip}`}
-      className="rn-layer rn-clip"
+      className={`rn-layer rn-clip ${flip ? "rn-flip" : ""}`}
       data-src={`/img/rinne/clips/${outfit}/${clip}.webm?v=${CLIP_VERSION}`}
       muted
       playsInline

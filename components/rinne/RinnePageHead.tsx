@@ -1,6 +1,6 @@
 "use client";
 
-import { pageSrc, type PageId } from "@/lib/rinne";
+import { GUIDE_FLIP, pageSrc, type PageId } from "@/lib/rinne";
 import { IdolSay } from "@/components/ui";
 import { RinneBubble } from "./RinneBubble";
 import { useRinne } from "./RinneProvider";
@@ -26,6 +26,8 @@ export function RinnePageHead({
   if (!s) return <IdolSay>{children}</IdolSay>;
   const { ar, hx, hy } = s.meta;
   const [px0, px1] = s.trim;
+  // 渠道页首像是 guide 姿势、气泡在左：本来指向右边的服装镜像指向气泡（hx 是左侧连接点，不镜像）
+  const flip = page === "channels" && GUIDE_FLIP.has(outfit);
   return (
     <div
       className={`rn-ph ${animate ? "" : "rn-still"}`}
@@ -40,12 +42,16 @@ export function RinnePageHead({
         </RinneBubble>
       </div>
       <div className="rn-ph-fig">
-        <span className="rn-wire rn-ph-wire" aria-hidden="true" />
-        <picture key={`${outfit}/${page}`}>
-          <source type="image/avif" srcSet={s.avif} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={s.webp} width={s.width} height={s.height} alt={s.alt} decoding="async" draggable={false} className="rn-ph-img" data-rinne-img={`${outfit}/page-${page}`} />
-        </picture>
+        {/* 连线在裁切层外：以前 wire 在 overflow:hidden 的 .rn-ph-fig 里，
+            伸向气泡的那段被裁掉、图内那段又被 picture 盖住，整根线看不见 */}
+        <span className="rn-wire rn-ph-wire" aria-hidden="true" data-rinne-wire="" />
+        <div className="rn-ph-crop">
+          <picture key={`${outfit}/${page}`}>
+            <source type="image/avif" srcSet={s.avif} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s.webp} width={s.width} height={s.height} alt={s.alt} decoding="async" draggable={false} className={`rn-ph-img ${flip ? "rn-ph-flip" : ""}`} data-rinne-img={`${outfit}/page-${page}`} />
+          </picture>
+        </div>
       </div>
     </div>
   );

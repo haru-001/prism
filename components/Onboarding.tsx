@@ -313,7 +313,7 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
               if (!busy) void connect();
             }}
           >
-            <h1 className="text-xl font-bold">{copy.onboarding.step2Title}</h1>
+            <h1 className="mb-3 text-xl font-bold">{copy.onboarding.step2Title}</h1>
             <ProviderCards value={type} onChange={pickType} disabled={busy} />
             <div className="mt-4">
               <label className="label" htmlFor="base">

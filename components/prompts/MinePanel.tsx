@@ -104,7 +104,7 @@ export function MineGrid({ onEdit, loaded }: { onEdit: (p?: Partial<UserPrompt>)
               <div className="relative aspect-[4/3] overflow-hidden bg-soft">
                 {p.cover ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={thumbOf(p.cover, 512)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img src={thumbOf(p.cover, 512)} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-end bg-soft p-3">
                     <span className="line-clamp-3 text-xs leading-snug text-muted">{p.prompt}</span>
@@ -237,7 +237,7 @@ export function SavedList({ kind, manifest, onOpenSx }: { kind: "fav" | "recent"
               <div className="flex h-16 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-soft text-xs text-muted">
                 {x.img && x.src === "sx" ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={coverUrl(manifest, x.img, 360, prefs.cover)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  <img src={coverUrl(manifest, x.img, 360, prefs.cover)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} className="h-full w-full object-cover" />
                 ) : (
                   SRC_LABEL[x.src]
                 )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { HY_MAX, moodMeta, stageFit, type Mood, type StageSize } from "@/lib/rinne";
+import { GUIDE_FLIP, HY_MAX, moodMeta, stageFit, type Mood, type StageSize } from "@/lib/rinne";
 import { RinneFigure } from "./RinneFigure";
 import { useRinne } from "./RinneProvider";
 
@@ -65,10 +65,16 @@ export function RinneScene({
   }
   const mobileH = guideMobile ? 262 : undefined;
   const fit = stageFit(outfit, mood);
+  // guide 且这套本来指向右边：镜像成立绘+视频指向左边的气泡（首页空状态、引导页）。
+  // 镜像绕图层中心翻面，头部会横移 ar*(1-2bx)，舞台偏移反向补回、头部仍在原竖线上（钳在舞台内）。
+  // hx 不镜像：hx 本来就是气泡侧（左侧）的连接点，镜像后伸出的手正好落到左侧，
+  // 若改成 1-hx 连线会横穿人物接到远侧。hy 不变。
+  const flipGuide = mood === "guide" && GUIDE_FLIP.has(outfit);
+  const ox = flipGuide ? Math.min(Math.max(fit.ox + m.ar * (2 * m.bx - 1), 0), Math.max(fit.arw - m.ar, 0)) : fit.ox;
   return (
     <div
       className={`rn-scn rn-${size} ${corner ? "rn-corner" : ""} ${bar ? "rn-bar" : ""} ${mobfull ? "rn-mobfull" : ""} ${guideMobile ? "rn-gd" : ""} ${steady ? "rn-steady" : ""} ${animate ? "" : "rn-still"} ${children ? "" : "rn-nors"} ${className}`}
-      style={{ "--ar": m.ar, "--hx": m.hx, "--hy": m.hy, "--arw": fit.arw, "--ox": fit.ox, "--hymax": HY_MAX, "--ly": `${ly}px`, "--rn-fade": animate ? "240ms" : "0ms" } as React.CSSProperties}
+      style={{ "--ar": m.ar, "--hx": m.hx, "--hy": m.hy, "--arw": fit.arw, "--ox": Math.round(ox * 10000) / 10000, "--hymax": HY_MAX, "--ly": `${ly}px`, "--rn-fade": animate ? "240ms" : "0ms" } as React.CSSProperties}
       data-testid={testId}
       data-rinne-scene={mood}
       data-outfit={outfit}
@@ -78,7 +84,7 @@ export function RinneScene({
         <span className="rn-wire" aria-hidden="true" data-rinne-wire="" />
       </div>
       <div className="rn-stg" data-rinne-stage="">
-        <RinneFigure mood={mood} size={size} priority={priority} mobileH={mobileH} clip={clip} replay={replay} />
+        <RinneFigure mood={mood} size={size} priority={priority} mobileH={mobileH} clip={clip} replay={replay} flipGuide={mood === "guide"} />
       </div>
       {children ? <div className="rn-rs">{children}</div> : null}
     </div>

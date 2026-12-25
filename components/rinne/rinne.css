@@ -117,6 +117,9 @@
   /* 轻微的环境投影，让抠出来的人物和卡片、底色有层次，不像贴纸 */
   filter: drop-shadow(0 6px 12px rgb(20 16 40 / 0.10));
 }
+/* guide 镜像（气泡在左的场景，指向气泡）：绕图层自身中心翻面，位置/大小不变；
+   舞台横向偏移在 RinneScene 里同步修正，头部仍落在原来的竖线上 */
+.rn-layer.rn-flip { transform: translateX(calc(-50% + var(--tx, 0) * var(--H))) scale(var(--hs, 1)) scaleX(-1); }
 .rn-layer.rn-enter { opacity: 0; transition: none; }
 .rn-layer.rn-in { opacity: 1; }
 /* 旧图淡出：ease-in，前半段几乎不透明，和新图交叉时合起来不露底 */
@@ -143,6 +146,8 @@
   transform: none;
   filter: none;
 }
+/* 半身档镜像：对齐点已在组件里镜像（--bx / clip 的 left），这里只翻面 */
+.rn-bust .rn-layer.rn-flip { transform: scaleX(-1); }
 
 /* toast：小立绘靠右 */
 .rn-corner { width: auto; max-width: min(460px, calc(100vw - 24px)); grid-template-areas: "lk stg"; grid-template-rows: auto; }
@@ -253,6 +258,11 @@
   height: var(--H);
   /* --ps 显示缩放、--px0/--px1 横向裁切范围（十套统一 ps=1 不裁） */
   width: calc(var(--H) * var(--ar) * var(--ps, 1) * (var(--px1, 1) - var(--px0, 0)));
+  /* 不裁切：连线要从这里伸到左边气泡，裁切只作用在内层 .rn-ph-crop */
+}
+/* 页首像裁切层：半身像下沿/横向裁切和脚下光晕都在这一层，连线在它外面 */
+.rn-ph-crop {
+  height: 100%;
   overflow: hidden;
   background: radial-gradient(50% 30% at 50% 70%, rgb(var(--brand-rgb, 124 92 255) / 0.1), transparent 80%);
 }
@@ -271,7 +281,11 @@
   top: calc(var(--H) * var(--hy));
   left: calc(-1 * var(--gap));
   width: calc(var(--gap) + var(--H) * var(--ar) * var(--ps, 1) * (var(--hx) - var(--px0, 0)) - 9px);
+  /* 压在页首像之上（picture 带浮动动画会形成层叠上下文，不给 z-index 线会被盖住） */
+  z-index: 2;
 }
+/* 渠道页 guide 镜像：绕图片中心翻面，容器宽度和连接点不变 */
+.rn-ph-img.rn-ph-flip { transform: scaleX(-1); }
 @keyframes rn-ph-in { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 560px) {
   .rn-ph { --H: 136px; --gap: 12px; }
@@ -280,11 +294,11 @@
 /* ===== 待机小动作：整页场景和页首像轻轻浮动（2px，5 秒一个来回），关掉动效时不动 ===== */
 @media (prefers-reduced-motion: no-preference) {
   .rn-scn:not(.rn-still) .rn-stg > .rn-fig,
-  .rn-ph:not(.rn-still) .rn-ph-fig > picture {
+  .rn-ph:not(.rn-still) .rn-ph-crop > picture {
     animation: rn-float 5s ease-in-out infinite;
   }
 }
-.rn-ph-fig > picture { display: block; height: 100%; }
+.rn-ph-crop > picture { display: block; height: 100%; }
 @keyframes rn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 .rn-still .rn-ph-img { animation: none; }
 @media (min-width: 1024px) {

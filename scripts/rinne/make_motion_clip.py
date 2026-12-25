@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
 """
+v3_8：脚站稳（w_body 膝盖以下渐出到 0、脚底静止，只留裙摆摆动，头部仍锁定；
+见 fields 的 leg_fade）+ WebM 编码 VP9 crf 33→40（-b:v 0）降体积，alpha 通道不变。
+
+v3_7 平滑版（用户反馈：人物太抖动，不行就不要图片变形；只做头部以下的）：
+头部/脸完全静止不形变——所有位移乘 w_body 权重，下巴/颈部以上恒为 0、胸口渐入到 1，
+头部像素逐帧与立绘完全一致。只动头部以下：呼吸（躯干竖向微缩放）、肩臂随躯干轻摆、
+裙摆柔和摆动、躯干缓慢侧倾。去掉扭腰/转身/弹跳压缩/圆周/摆臂旋转/点头/歪头等
+高频或大形变通道；每段只有一个慢周期正弦/隆起，帧间位移平滑连续、不抖。每套差异
+保留在幅度/方向/相位/呼吸深浅/裙摆强弱（性格），状态差异在侧倾方向与呼吸/抬肩量。
+
 不依赖视频模型的短视频：用静态立绘做全身动作形变，首尾完全等于静态图，叠在立绘上播放无缝。
 七个状态全部用这个方法生成，不用 AI 视频——AI 视频里脸、手、头发会逐帧变形（穿模），
 立绘形变则不会。（make_clip.py / fix_ai_clip.py 是旧的 AI 视频流程，保留备查，不再用。）
@@ -71,16 +81,16 @@ def wave(t, n, e, phase=0.0):  # n 个来回的正弦，首尾收到 0（phase �
 # hip 扭腰、turn 转身 sx、orbit 上半身圆周、bounce 弹跳压缩。
 PROFILES = {
     #          amp   tempo lean tilt arm  hop  nod  shift sy   hops skirt hem  taper hip  turn orbit bounce
-    "suit":   dict(amp=0.82, tempo=0.90, lean=0.75, tilt=0.70, arm=0.85, hop=0.65, nod=1.50, shift=0.75, sy=0.85, hops=1, skirt=0.45, skirt_hem=0.66, skirt_taper=0.55, hip=0.45, turn=0.20, orbit=0.25, bounce=0.30),
-    "gown":   dict(amp=0.95, tempo=0.75, lean=1.20, tilt=1.05, arm=0.90, hop=0.35, nod=0.80, shift=1.15, sy=1.00, hops=1, skirt=1.00, skirt_hem=0.98, skirt_taper=0.00, hip=0.80, turn=0.45, orbit=0.60, bounce=0.15),
-    "summer": dict(amp=1.25, tempo=1.30, lean=1.10, tilt=1.10, arm=1.30, hop=1.45, nod=1.05, shift=1.20, sy=1.05, hops=3, skirt=0.30, skirt_hem=0.56, skirt_taper=0.85, hip=0.70, turn=0.35, orbit=0.40, bounce=1.00),
-    "home":   dict(amp=0.90, tempo=0.70, lean=1.15, tilt=1.20, arm=0.80, hop=0.30, nod=0.85, shift=0.95, sy=1.50, hops=1, skirt=0.35, skirt_hem=0.57, skirt_taper=0.85, hip=0.55, turn=0.25, orbit=0.70, bounce=0.25),
-    "trench": dict(amp=1.10, tempo=1.05, lean=1.25, tilt=0.85, arm=1.10, hop=0.85, nod=0.90, shift=1.50, sy=0.95, hops=2, skirt=0.85, skirt_hem=0.72, skirt_taper=0.40, hip=0.60, turn=1.00, orbit=0.35, bounce=0.50),
-    "qipao":  dict(amp=1.00, tempo=0.90, lean=1.30, tilt=1.20, arm=1.00, hop=0.40, nod=0.95, shift=1.25, sy=1.05, hops=1, skirt=0.90, skirt_hem=0.70, skirt_taper=0.30, hip=1.30, turn=0.50, orbit=0.55, bounce=0.20),
-    "bridal": dict(amp=0.80, tempo=0.70, lean=0.90, tilt=1.10, arm=0.80, hop=0.25, nod=1.10, shift=0.80, sy=0.90, hops=1, skirt=1.00, skirt_hem=0.98, skirt_taper=0.00, hip=0.55, turn=0.35, orbit=1.00, bounce=0.10),
-    "sport":  dict(amp=1.35, tempo=1.40, lean=1.15, tilt=0.95, arm=1.35, hop=1.65, nod=1.10, shift=1.25, sy=1.10, hops=3, skirt=0.65, skirt_hem=0.57, skirt_taper=0.80, hip=0.75, turn=0.40, orbit=0.40, bounce=1.15),
-    "winter": dict(amp=0.92, tempo=0.80, lean=1.05, tilt=1.20, arm=0.85, hop=0.75, nod=1.00, shift=1.00, sy=1.30, hops=1, skirt=0.75, skirt_hem=0.64, skirt_taper=0.70, hip=0.60, turn=0.30, orbit=0.85, bounce=0.35),
-    "lapis":  dict(amp=1.08, tempo=1.00, lean=1.05, tilt=1.35, arm=1.20, hop=0.95, nod=1.05, shift=1.10, sy=1.05, hops=2, skirt=0.20, skirt_hem=0.58, skirt_taper=0.90, hip=0.60, turn=0.45, orbit=0.60, bounce=0.65),
+    "suit":   dict(amp=0.82, tempo=0.90, lean=0.75, tilt=0.70, arm=0.85, hop=0.65, nod=1.50, shift=0.75, sy=0.85, hops=1, skirt=0.45, skirt_hem=0.66, skirt_taper=0.55, hip=0.45, turn=0.20, orbit=0.25, bounce=0.30, g_amp=0.60, g_sway=0.70, g_breath=0.80, g_skirt=0.40, g_lean=0.70),
+    "gown":   dict(amp=0.95, tempo=0.75, lean=1.20, tilt=1.05, arm=0.90, hop=0.35, nod=0.80, shift=1.15, sy=1.00, hops=1, skirt=1.00, skirt_hem=0.98, skirt_taper=0.00, hip=0.80, turn=0.45, orbit=0.60, bounce=0.15, g_amp=0.80, g_sway=0.90, g_breath=1.00, g_skirt=1.00, g_lean=0.90),
+    "summer": dict(amp=1.25, tempo=1.30, lean=1.10, tilt=1.10, arm=1.30, hop=1.45, nod=1.05, shift=1.20, sy=1.05, hops=3, skirt=0.30, skirt_hem=0.56, skirt_taper=0.85, hip=0.70, turn=0.35, orbit=0.40, bounce=1.00, g_amp=1.15, g_sway=1.20, g_breath=1.00, g_skirt=0.35, g_lean=1.10),
+    "home":   dict(amp=0.90, tempo=0.70, lean=1.15, tilt=1.20, arm=0.80, hop=0.30, nod=0.85, shift=0.95, sy=1.50, hops=1, skirt=0.35, skirt_hem=0.57, skirt_taper=0.85, hip=0.55, turn=0.25, orbit=0.70, bounce=0.25, g_amp=0.75, g_sway=0.85, g_breath=1.45, g_skirt=0.40, g_lean=1.00),
+    "trench": dict(amp=1.10, tempo=1.05, lean=1.25, tilt=0.85, arm=1.10, hop=0.85, nod=0.90, shift=1.50, sy=0.95, hops=2, skirt=0.85, skirt_hem=0.72, skirt_taper=0.40, hip=0.60, turn=1.00, orbit=0.35, bounce=0.50, g_amp=0.95, g_sway=1.15, g_breath=0.90, g_skirt=0.80, g_lean=1.15),
+    "qipao":  dict(amp=1.00, tempo=0.90, lean=1.30, tilt=1.20, arm=1.00, hop=0.40, nod=0.95, shift=1.25, sy=1.05, hops=1, skirt=0.90, skirt_hem=0.70, skirt_taper=0.30, hip=1.30, turn=0.50, orbit=0.55, bounce=0.20, g_amp=0.85, g_sway=1.05, g_breath=1.00, g_skirt=0.90, g_lean=1.10),
+    "bridal": dict(amp=0.80, tempo=0.70, lean=0.90, tilt=1.10, arm=0.80, hop=0.25, nod=1.10, shift=0.80, sy=0.90, hops=1, skirt=1.00, skirt_hem=0.98, skirt_taper=0.00, hip=0.55, turn=0.35, orbit=1.00, bounce=0.10, g_amp=0.65, g_sway=0.75, g_breath=0.95, g_skirt=1.00, g_lean=0.75),
+    "sport":  dict(amp=1.35, tempo=1.40, lean=1.15, tilt=0.95, arm=1.35, hop=1.65, nod=1.10, shift=1.25, sy=1.10, hops=3, skirt=0.65, skirt_hem=0.57, skirt_taper=0.80, hip=0.75, turn=0.40, orbit=0.40, bounce=1.15, g_amp=1.25, g_sway=1.25, g_breath=1.10, g_skirt=0.60, g_lean=1.15),
+    "winter": dict(amp=0.92, tempo=0.80, lean=1.05, tilt=1.20, arm=0.85, hop=0.75, nod=1.00, shift=1.00, sy=1.30, hops=1, skirt=0.75, skirt_hem=0.64, skirt_taper=0.70, hip=0.60, turn=0.30, orbit=0.85, bounce=0.35, g_amp=0.80, g_sway=0.90, g_breath=1.25, g_skirt=0.70, g_lean=0.95),
+    "lapis":  dict(amp=1.08, tempo=1.00, lean=1.05, tilt=1.35, arm=1.20, hop=0.95, nod=1.05, shift=1.10, sy=1.05, hops=2, skirt=0.20, skirt_hem=0.58, skirt_taper=0.90, hip=0.60, turn=0.45, orbit=0.60, bounce=0.65, g_amp=0.95, g_sway=1.00, g_breath=1.05, g_skirt=0.25, g_lean=1.00),
 }
 
 
@@ -107,118 +117,36 @@ def beats(t, n):  # n 次 0→1→0 的拍子
 
 
 def motion(mood, t, side, outfit="lapis"):
-    """动作参数。角度为度（正值逆时针，side=手伸出方向）；shift/hop/nod/hip/orbit/skirt
-    为人物高 FH 的比例；sy 竖向缩放；turn 横向缩放的收窄量（sx=1-turn）；
-    squash 全身绕脚底的竖向拉伸量（正=腾空拉伸，负=落地压缩）。
-    skirt_s/skirt_c 是裙摆行波的正弦/余弦分量（渲染时按高度拼行波相位），
-    orbit_x/orbit_y 是上半身圆周平移。
-    状态签名 × 服装性格档案 × outfit+mood 固定种子微差。所有通道首尾都收到 0，
-    首尾帧与立绘完全一致；时长不变。"""
+    """v3_7 平滑动作参数（只动头部以下）：sway 躯干横移、lean 躯干侧倾（度）、
+    breath 呼吸竖向缩放增量、lift 肩部上抬、skirt_s/c 裙摆柔和摆动分量；
+    sway/lift/skirt 为人物高 FH 的比例。全部是单个慢周期：正弦来回一次或
+    bump 隆起一次，首尾归零、速度连续，没有拍点/跳跃/高频扭曲，帧间不抖。
+    头部静止由渲染层 w_body 权重保证（颈以上位移恒为 0），这里不再有
+    tilt/nod/arm/hip/turn/squash/orbit 通道。"""
     p = PROFILES.get(outfit, PROFILES["lapis"])
     j = seed_jitter(outfit, mood)
-    tempo = p["tempo"] * j["tempo_jitter"]
-    def n(x):  # 拍子数按节奏取整（整数保证首尾归零）：慢的套 1-2 拍，活泼的套 3-5 拍
-        return max(1, int(x * tempo + 0.5))
     b, e = bump(t), ease_ends(t)
-    ph = j["phase"]
-    m = dict(lean=0.0, tilt=0.0, nod=0.0, arm=0.0, shift=0.0, hop=0.0, sy=1 + 0.016 * b,
-             hip=0.0, turn=0.0, orbit_x=0.0, orbit_y=0.0, squash=0.0,
-             skirt_amp=0.0, skirt_cycles=1, orbit_amp=0.0, orbit_cycles=1)
-    if mood == "welcome":  # 挥手：大幅摆臂 + 左右摇摆 + 标志通道全开
-        hops_w = n(2)
-        m.update(lean=3.2 * side * b + 2.2 * wave(t, n(2), e, ph), tilt=6.5 * side * b,
-                 arm=(5.5 * b + 6.0 * wave(t, n(3), e, ph)) * side,
-                 shift=0.014 * wave(t, 1, e, ph), nod=0.010 * beats(t, n(3)) * e,
-                 hop=0.013 * abs(math.sin(math.pi * hops_w * t)) * e,
-                 hip=0.011 * wave(t, n(2), e, ph + 1.2), turn=0.09 * b,
-                 skirt_amp=0.020, skirt_cycles=n(2), orbit_amp=0.014, orbit_cycles=1,
-                 squash=0.016 * math.sin(2 * math.pi * hops_w * t) * e, sy=1 + 0.020 * b)
-    elif mood == "guide":  # 身体朝手的方向大倾、重心压过去、抬手连点三下；风衣转身指路
-        m.update(lean=6.5 * side * b, tilt=4.5 * side * b,
-                 arm=(8.0 * b + 4.5 * beats(t, n(3)) * b) * side,
-                 nod=0.014 * beats(t, n(3)) * b, shift=0.020 * side * b,
-                 hop=0.012 * b, hip=0.008 * wave(t, n(2), e, ph), turn=0.11 * b,
-                 skirt_amp=0.014, skirt_cycles=n(2), orbit_amp=0.008, orbit_cycles=1,
-                 squash=0.015 * math.sin(2 * math.pi * t) * e, sy=1 + 0.018 * b)
-    elif mood == "thinking":  # 大歪头保持 + 缓慢左右晃 + 扭腰/裙摆慢波；运动/夏季原地小弹跳
-        m.update(lean=2.6 * wave(t, 1, e, ph),
-                 tilt=8.5 * math.sin(math.pi * t) ** 2 * side + 2.5 * wave(t, n(2), e, ph),
-                 shift=0.016 * wave(t, 1, e, ph + 0.7), nod=0.009 * beats(t, n(3)) * e,
-                 arm=2.5 * side * b, hop=0.008 * abs(math.sin(math.pi * n(3) * t)) * e,
-                 hip=0.010 * wave(t, 1, e, ph + 1.2), turn=0.07 * b,
-                 skirt_amp=0.012, skirt_cycles=1, orbit_amp=0.010, orbit_cycles=1,
-                 squash=0.022 * math.sin(2 * math.pi * n(3) * t) * e, sy=1 + 0.022 * b)
-    elif mood == "success":  # 庆祝：跳跃+落地压缩（夏季/运动 3 下）、裙摆旋波、转身收窄
-        hops = p["hops"]
-        air = max(0.0, math.sin(2 * math.pi * hops * t)) * e
-        m.update(lean=2.5 * side * b + 2.0 * wave(t, n(2), e, ph),
-                 tilt=5.5 * side * b + 2.0 * wave(t, n(2), e, ph + 0.8),
-                 arm=(7.0 * b + 5.0 * wave(t, n(3), e, ph)) * side,
-                 hop=0.026 * air, nod=0.012 * beats(t, n(2)) * e,
-                 shift=0.016 * wave(t, 1, e, ph), hip=0.014 * wave(t, n(3), e, ph + 1.2),
-                 turn=0.10 * beats(t, n(2)) * e, skirt_amp=0.026, skirt_cycles=n(3),
-                 orbit_amp=0.012, orbit_cycles=n(2),
-                 squash=0.030 * math.sin(2 * math.pi * hops * t) * e,
-                 sy=1 + 0.030 * b + 0.015 * air)
-    elif mood == "error":  # 鞠躬缩肩、连连点头道歉、裙摆收势
-        d = beats(t, n(3))
-        m.update(lean=1.5 * side * d + 2.0 * wave(t, 1, e, ph), tilt=6.0 * side * b,
-                 nod=0.024 * d, sy=1 - 0.038 * d, shift=0.010 * side * b, arm=3.0 * side * d,
-                 hip=0.006 * wave(t, n(2), e, ph), turn=0.04 * b,
-                 skirt_amp=0.010 * (1 - 0.4 * t), skirt_cycles=n(2), squash=-0.012 * d,
-                 orbit_amp=0.006, orbit_cycles=1)
-    elif mood == "imaging":  # 专注：前倾 + 头/手拍点律动（职业最明显）+ 裙摆微波
-        m.update(lean=3.5 * side * b + 1.8 * wave(t, n(2), e, ph),
-                 tilt=3.0 * side * b + 4.0 * wave(t, n(2), e, ph),
-                 nod=0.013 * beats(t, n(4)) * e, arm=(4.0 * b + 3.5 * beats(t, n(4)) * b) * side,
-                 sy=1 + 0.024 * b, shift=0.012 * wave(t, 1, e, ph),
-                 hop=0.006 * abs(math.sin(math.pi * n(3) * t)) * e,
-                 hip=0.009 * wave(t, n(2), e, ph + 1.2), turn=0.06 * b,
-                 skirt_amp=0.013, skirt_cycles=n(2), orbit_amp=0.009, orbit_cycles=n(2),
-                 squash=0.018 * math.sin(2 * math.pi * n(3) * t) * e)
-    elif mood == "waiting":  # 安静但看得见：深呼吸 + 重心左右倒 + 裙摆慢波；居家伸懒腰、冬日抱臂摇
-        m.update(lean=4.2 * wave(t, 1, e, ph),
-                 tilt=4.5 * side * b + 2.2 * wave(t, n(2), e, ph),
-                 shift=0.020 * wave(t, 1, e, ph), sy=1 + 0.030 * b,
-                 nod=0.007 * beats(t, n(2)) * e, arm=2.0 * side * b,
-                 hip=0.012 * wave(t, 1, e, ph + 1.2), turn=0.09 * math.sin(math.pi * t) ** 2,
-                 skirt_amp=0.016, skirt_cycles=1, orbit_amp=0.013, orbit_cycles=1,
-                 squash=0.008 * math.sin(2 * math.pi * t) * e)
-    amp = p["amp"] * j["amp"]
-    # 上半身圆周（捧花/抱臂轻晃）：横向正弦 + 纵向半幅，首尾归零
-    oa = m.pop("orbit_amp") * amp * p["orbit"]
-    oc = m.pop("orbit_cycles")
-    m["orbit_x"] = oa * math.sin(2 * math.pi * oc * t + ph) * e
-    m["orbit_y"] = -oa * 0.55 * ((1 - math.cos(2 * math.pi * oc * t + ph)) - (1 - math.cos(ph))) * e
-    # 裙摆行波分量：渲染时 dx = amp * sin(2π·cycles·t - 2.4·(y-腰)/FH + ph)
-    sa = m.pop("skirt_amp") * amp * p["skirt"]
-    sc = m.pop("skirt_cycles")
-    m["skirt_s"] = sa * math.sin(2 * math.pi * sc * t + ph) * e
-    m["skirt_c"] = sa * math.cos(2 * math.pi * sc * t + ph) * e
-    # 性格档案 × 种子微差逐通道缩放；asym/tilt_bias 让每段的倾斜方向带一点自己的不对称
-    m["lean"] = m["lean"] * amp * p["lean"] * j["lean"] + j["asym"] * b * amp
-    m["tilt"] = m["tilt"] * amp * p["tilt"] * j["tilt"] + j["tilt_bias"] * b * amp
-    m["arm"] = m["arm"] * amp * p["arm"] * j["arm"]
-    m["hop"] = m["hop"] * amp * p["hop"]
-    m["nod"] = m["nod"] * amp * p["nod"]
-    m["shift"] = m["shift"] * amp * p["shift"]
-    m["sy"] = 1 + (m["sy"] - 1) * amp * p["sy"]
-    m["hip"] = m["hip"] * amp * p["hip"]
-    m["turn"] = m["turn"] * amp * p["turn"]
-    m["squash"] = m["squash"] * amp * p["bounce"]
-    # 形变上限：幅度大也不能把脸/手拉变形（超过就封顶，节奏与通道差异仍在）
-    m["arm"] = max(-17.0, min(17.0, m["arm"]))
-    m["tilt"] = max(-11.0, min(11.0, m["tilt"]))
-    m["lean"] = max(-9.5, min(9.5, m["lean"]))
-    m["hop"] = min(0.046, m["hop"])
-    m["shift"] = max(-0.027, min(0.027, m["shift"]))
-    m["nod"] = min(0.030, m["nod"])
-    m["sy"] = max(0.94, min(1.058, m["sy"]))
-    m["turn"] = min(0.13, m["turn"])
-    m["squash"] = max(-0.034, min(0.034, m["squash"]))
-    m["hip"] = max(-0.016, min(0.016, m["hip"]))
-    return m
-
+    ph = j["phase"] * 0.5  # 相位微差收小，节奏仍是单周期慢摆
+    # 状态签名：(sway 系数, lean 度, breath 系数, lift 系数, skirt 系数)
+    # sway/lift/skirt 乘单周期正弦（来回摆），lean/breath 乘 bump（隆起保持再落回）
+    sig = {
+        "welcome":  (1.00, 1.1 * side, 1.00, 0.80, 1.00),   # 朝手侧轻倾 + 摇摆
+        "guide":    (0.55, 1.8 * side, 0.85, 0.50, 0.80),   # 朝指路方向稳稳倾过去保持
+        "thinking": (0.70, 0.7 * side, 1.10, 0.35, 0.70),   # 慢摇 + 深呼吸
+        "success":  (1.15, 1.0 * side, 1.05, 1.60, 1.25),   # 肩部上抬 + 裙摆摆开（不跳）
+        "error":    (0.40, 0.5 * side, -0.90, -0.70, 0.55), # 缩肩垂落（呼吸反相、肩下沉）
+        "imaging":  (0.60, 0.9 * side, 1.15, 0.45, 0.75),   # 专注微倾 + 呼吸律动
+        "waiting":  (0.85, 0.6 * side, 1.30, 0.60, 0.90),   # 安静深呼吸 + 重心慢倒
+    }[mood]
+    amp = p["g_amp"] * j["amp"]
+    sway = 0.0075 * sig[0] * amp * p["g_sway"] * math.sin(2 * math.pi * t + ph) * e
+    lean = sig[1] * amp * p["g_lean"] * j["lean"] * b
+    breath = 0.011 * sig[2] * amp * p["g_breath"] * b
+    lift = 0.0045 * sig[3] * amp * math.sin(2 * math.pi * t + ph) * e
+    sa = 0.0065 * sig[4] * amp * p["g_skirt"] * e
+    return dict(sway=sway, lean=lean, breath=breath, lift=lift,
+                skirt_s=sa * math.sin(2 * math.pi * t + ph),
+                skirt_c=sa * math.cos(2 * math.pi * t + ph))
 
 def premul(im):
     a = np.asarray(im.convert("RGBA"), dtype=np.float32)
@@ -299,12 +227,27 @@ def fields(geo, extra):
     hem = p["skirt_hem"] * FH + (H - FH)  # 立绘自带顶部边距时裙摆位置下移
     w_skirt = smooth((y - (wy - 0.02 * FH)) / (0.20 * FH)) * \
         (1 - p["skirt_taper"] * smooth((y - hem) / (0.22 * FH)))
+    # v3_8 脚站稳：膝盖（脚底上约 0.30FH）以下身体位移渐出、脚踝（0.08FH）处到 0，
+    # 脚底逐帧静止不再滑。裙摆摆动单独保留（见下面 w_skirt 乘法）：长裙 taper=0
+    # 裙摆下沿照常摆，短裤/长裤 taper 大、裙摆权重在小腿以下也收到近 0，鞋不动。
+    leg_fade = smooth((y - (fy - 0.30 * FH)) / (0.22 * FH))
     skirt_phase = -2.4 * (y - wy) / FH  # 行波相位随高度滞后，波浪向下传
     hip_prof = np.tanh((y - wy) / (0.11 * FH))  # 扭腰 S 形剖面：腰上/腰下反相
     # 转身权重：躯干/裙摆全量、头部减半（脸不变窄）、脚踝附近收一点（脚站稳）
     w_turn = (0.55 + 0.45 * smooth((y - ny) / (0.08 * FH))) * \
         (1 - 0.40 * smooth((y - (fy - 0.18 * FH)) / (0.15 * FH)))
+    # v3_7 头部静止权重：下巴/颈部（ny 附近）以上恒 0，胸口（ny+0.085FH）渐入到 1；
+    # 所有位移乘它，头部像素逐帧与立绘一致，颈肩过渡带只承受平滑剪切不撕裂。
+    # v3_8 再乘膝下渐出：w_body 在膝盖以下渐到 0、脚底静止（头部锁定不变）。
+    w_head = smooth((y - (ny - 0.005 * FH)) / (0.085 * FH))
+    w_body = w_head * (1 - leg_fade)
+    # 裙摆只受头部权重约束、不受膝下渐出约束（长裙下沿继续摆），
+    # 但按 taper 在小腿以下收掉，短装的鞋/脚不被裙摆通道带动
+    w_skirt = w_skirt * w_head * (1 - min(1.0, p["skirt_taper"] * 1.4) * leg_fade)
+    # 躯干横移剖面：胸腰最强、向脚踝收掉（脚站稳，膝下 w_body 已为 0），头部为 0
+    sway_prof = w_body * (1 - 0.78 * smooth((y - (fy - 0.28 * FH)) / (0.28 * FH)))
     f = dict(X=X, Y=Y, ww=ww.astype(np.float32), wn=wn.astype(np.float32),
+             w_body=w_body.astype(np.float32), sway_prof=sway_prof.astype(np.float32),
              w_skirt=w_skirt.astype(np.float32),
              skirt_sin=np.sin(skirt_phase).astype(np.float32),
              skirt_cos=np.cos(skirt_phase).astype(np.float32),
@@ -322,44 +265,20 @@ def render(src, mood, t, k, geo, extra=0, raw=False):
     cx, wy, ny, fy = geo["cx"], geo["wy"], geo["ny"], geo["fy"]
     f = fields(geo, extra)
     X, Y = f["X"], f["Y"]
-    # 0. 整体上跳 + 重心平移 + 上半身圆周（脚底不动，越往上偏得越多，到腰部以上整段平移）
-    y0 = Y + m["hop"] * k * FH - m["orbit_y"] * k * FH * f["ww"]
-    lift = np.clip((fy - y0) / max(fy - wy, 1), 0, 1)
-    x0 = X - m["shift"] * k * FH * smooth(lift) - m["orbit_x"] * k * FH * f["ww"]
-    # 1. 弹跳压缩：全身绕脚底竖向拉伸/压缩，横向反向微胀（落地压缩看得见，脸只变 ≤3.4%）
-    sq = m["squash"] * k
-    if sq:
-        y0 = fy - (fy - y0) / (1 + sq)
-        x0 = cx + (x0 - cx) / (1 - 0.45 * sq)
-    # 2. 转身感：横向收窄 sx=1-turn（头部权重减半，见 fields 的 w_turn）
-    if m["turn"]:
-        x0 = cx + (x0 - cx) / (1 - m["turn"] * k * f["w_turn"])
-    # 3. 扭腰：腰上/腰下反相横移（S 形）
-    if m["hip"]:
-        x0 = x0 - m["hip"] * k * FH * f["hip_prof"]
-    # 4. 裙摆行波：下半身横向波浪，相位随高度下行
-    if m["skirt_s"] or m["skirt_c"]:
-        x0 = x0 - k * FH * f["w_skirt"] * (m["skirt_s"] * f["skirt_cos"] + m["skirt_c"] * f["skirt_sin"])
-    # 5. 上半身绕腰侧倾
-    x1, y1 = rot_inv(x0, y0, cx, wy, m["lean"] * k * f["ww"])
-    # 6. 伸出去的那只手绕肩膀抬起：只动躯干外侧、肩以下腰以上的部分，边界是平滑过渡
-    #    下边界必须在腰以上宽幅收掉（v3_6 修 suit/trench guide 髋部黑块/D 形黑洞）：
-    #    旧掩膜下沿到腰下、过渡只有 0.05·FH，腰侧裙/风衣边缘被部分旋转角剪切折叠
-    #    （位移梯度 >1 时映射翻折，拉出尖角/透出透明洞）。现在下沿收到腰上 0.02·FH、
-    #    过渡拉宽到 0.14·FH，横向过渡也拉宽到 0.09·FH，剪切梯度降到折叠阈值以下；
-    #    伸出的手在肩高附近仍是全权重，髋部衣物完全不受抬手形变影响。
-    if m["arm"] and geo["arm_w"] > 0:
-        sx, sy_ = geo["shoulder"]
-        out = (sx - x1) * geo["side"]  # 往手伸出方向为正
-        wa = smooth(out / (0.09 * FH)) * smooth((y1 - (ny - 0.01 * FH)) / (0.04 * FH)) * smooth((wy - 0.02 * FH - y1) / (0.14 * FH))
-        x1, y1 = rot_inv(x1, y1, sx, sy_, -m["arm"] * k * geo["arm_w"] * wa)
-    # 7. 歪头 + 点头
-    x2, y2 = rot_inv(x1, y1, cx, ny, m["tilt"] * k * f["wn"])
-    y2 = y2 - m["nod"] * k * FH * f["wn"]
-    # 8. 上半身以腰为基准竖向缩放（呼吸 / 伸懒腰 / 缩肩）
-    sy = 1 + (m["sy"] - 1) * k
-    y3 = y2 + f["ww"] * ((wy - (wy - y2) / sy) - y2)
-    out = cv2.remap(src, x2.astype(np.float32), y3.astype(np.float32), cv2.INTER_LANCZOS4,
+    wb = f["w_body"]  # 颈以上恒 0：头部/脸完全静止不形变
+    # 1. 躯干横移（肩臂随躯干轻摆）+ 肩部上抬 + 裙摆柔和摆动，全部乘头部静止权重
+    # w_skirt 已含头部权重（颈以上为 0）且膝下只按 taper 收：长裙摆继续摆、脚底静止
+    dx = k * FH * (m["sway"] * f["sway_prof"]
+                   + f["w_skirt"] * (m["skirt_s"] * f["skirt_cos"] + m["skirt_c"] * f["skirt_sin"]))
+    dy = -k * FH * m["lift"] * wb * f["ww"]  # 肩部上抬（胸口以上躯干，头部不动）
+    x0, y0 = X - dx, Y - dy
+    # 2. 躯干绕腰缓慢侧倾（权重在颈部收掉，头不跟着歪）
+    x1, y1 = rot_inv(x0, y0, cx, wy, m["lean"] * k * wb * f["ww"])
+    # 3. 呼吸：上半身以腰为基准竖向微缩放（头部权重为 0，不拉脸）
+    sy = 1 + m["breath"] * k
+    y2 = y1 + wb * f["ww"] * ((wy - (wy - y1) / sy) - y1)
+    x2 = x1
+    out = cv2.remap(src, x2.astype(np.float32), y2.astype(np.float32), cv2.INTER_LANCZOS4,
                     borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
     out = np.clip(out, 0, 255)
     out[..., :3] = np.minimum(out[..., :3], out[..., 3:4])  # 三次插值的过冲不能超过 alpha（否则边缘发白）
@@ -412,7 +331,9 @@ def make_one(task):
     # 原始 RGBA 帧直接管道给 ffmpeg，不落 PNG（快很多，画质不变）
     proc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
                              "-s", f"{W + 2 * px}x{H + pt}", "-framerate", str(FPS), "-i", "-",
-                             "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "33", "-row-mt", "1",
+                             # v3_8 压缩：crf 33 -> 40（-b:v 0 恒定质量）；yuva420p 透明通道不变，
+                             # alpha 边缘质量靠 crf 一起控制，试跑已核对深色底无明显白边/锯齿加重
+                             "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "40", "-row-mt", "1",
                              "-deadline", "good", "-cpu-used", "3",
                              "-auto-alt-ref", "0", "-metadata:s:v:0", "alpha_mode=1", out],
                             stdin=subprocess.PIPE)

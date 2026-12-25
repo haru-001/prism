@@ -71,7 +71,8 @@ export function RinnePeek({ input, busy }: { input: string; busy: boolean }) {
           不再提示
         </button>
       </div>
-      <RinneFigure mood="guide" size="bar" standalone className="rn-bar-fig rn-peek-fig" clip="guide-point" />
+      {/* 提示气泡在左：guide 镜像指向气泡；bar 小档只显示静态图（不挂 clip，clip 传了也会被 RinneFigure 拦下） */}
+      <RinneFigure mood="guide" size="bar" standalone className="rn-bar-fig rn-peek-fig" flipGuide />
     </div>
   );
 }

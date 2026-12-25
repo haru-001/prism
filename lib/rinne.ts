@@ -60,7 +60,16 @@ export function moodAlt(o: OutfitId, m: Mood) {
   return (o === "lapis" ? "Lapis " : "棱音") + ALT[o][m];
 }
 
-type MoodMeta = { ar: number; hx: number; hy: number; /** 图片横向偏移（以舞台高度为单位），裁掉透明边距后把人物对回容器中心 */ tx: number };
+type MoodMeta = { ar: number; hx: number; hy: number; /** 头部中心横向比例（镜像时保持头部位置用） */ bx: number; /** 图片横向偏移（以舞台高度为单位），裁掉透明边距后把人物对回容器中心 */ tx: number };
+
+/**
+ * guide 立绘里伸手指向画面右边的七套（2026-12-25 逐张看过十套 guide 立绘核对）：
+ * qipao / bridal / sport 本来就指向左边，不在名单里。
+ * 气泡在左、人物在右的场景（首页空状态、引导页、探头提示、渠道页首）里，
+ * 这七套要水平镜像、改指向气泡；toast（图在左、文在右）和头像不镜像。
+ * 注意：重画/替换 guide 立绘后必须重新核对这份名单，方向变了就同步改。
+ */
+export const GUIDE_FLIP: ReadonlySet<OutfitId> = new Set(["suit", "gown", "summer", "home", "trench", "winter", "lapis"]);
 /** f：WebP 的哈希 [舞台1x, 舞台2x, 小立绘1x, 小立绘2x, 头像1x, 头像2x]；a：AVIF 的哈希 [舞台1x, 舞台2x, 小立绘1x, 小立绘2x] */
 type Entry = MoodMeta & { bx: number; ty?: number; bw?: number; bc?: number; k?: number; hs?: number; face?: number; f: string[]; a: string[] };
 type PageEntry = { ar: number; hx: number; hy: number; bx: number; f: string; a: string };
@@ -87,7 +96,7 @@ export function displayScale(o: OutfitId, m: Mood, bust = false): number {
 export function moodMeta(o: OutfitId, m: Mood): MoodMeta {
   const e = A.outfits[o][m];
   const s = displayScale(o, m);
-  return { ar: e.ar * s, hx: e.hx, hy: 1 - (1 - e.hy) * s, tx: 0 };
+  return { ar: e.ar * s, hx: e.hx, hy: 1 - (1 - e.hy) * s, bx: e.bx, tx: 0 };
 }
 
 /**

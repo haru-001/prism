@@ -462,7 +462,7 @@ export function SxBrowser({
 
       {/* 大类 */}
       {idx && (
-        <div className="scroll-thin -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
+        <div className="scroll-thin scroll-fade-x -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
           <button className={`chip shrink-0 px-2.5 py-1.5 text-[13px] ${major < 0 ? "chip-on" : ""}`} onClick={() => (setMajor(-1), setSub(-1))}>
             全部 <span className="opacity-60">{counts.total}</span>
           </button>
@@ -477,7 +477,7 @@ export function SxBrowser({
         </div>
       )}
       {subs.length > 1 && (
-        <div className="scroll-thin -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap">
+        <div className="scroll-thin scroll-fade-x -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap">
           <button className={`chip shrink-0 ${sub < 0 ? "chip-on" : ""}`} onClick={() => setSub(-1)}>
             全部
           </button>
@@ -489,7 +489,7 @@ export function SxBrowser({
         </div>
       )}
       {idx && !!idx.hot.length && (
-        <div className="scroll-thin -mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
+        <div className="scroll-thin scroll-fade-x -mx-1 mt-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1">
           <Flame size={14} className="shrink-0 text-warn" />
           {idx.hot.map((t) => (
             <button key={t} className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${dq === t.toLowerCase() ? "bg-acc/15 text-acc-ink" : "text-muted hover:bg-hover hover:text-ink"}`} onClick={() => setQ(dq === t.toLowerCase() ? "" : t)}>
@@ -521,7 +521,7 @@ export function SxBrowser({
                   style={{ background: `linear-gradient(140deg, ${color}33, ${color}99)` }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={coverUrl(manifest, r[3], 360, prefs.cover)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
+                  <img src={coverUrl(manifest, r[3], 360, prefs.cover)} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" />
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-1.5 pt-6 text-[11px] leading-snug text-white">
                     <span className="line-clamp-2">{r[1]}</span>
                   </span>

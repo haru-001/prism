@@ -13,7 +13,7 @@ import type { ChatMsg, Conversation, ModelGroup, Preset } from "@/lib/types";
 import { api, readEvents, uid, notifyDbDown } from "@/lib/client/api";
 import { fetchConv, peekConv, putConv, takeInitial } from "@/lib/client/convCache";
 import { takeChatDraft } from "@/lib/client/handoff";
-import { copy, fill } from "@/lib/copy";
+import { copy, fill, personaRole, personaSelf } from "@/lib/copy";
 import { useApp } from "../AppContext";
 import { IdolAvatar } from "../Logo";
 import { toast } from "../ui";
@@ -1074,7 +1074,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                   clip="guide-point"
                   replay={1400}
                   link={
-                    <RinneBubble title={rinneOutfit === "lapis" ? "我是 Lapis，你的专属助手。" : "我是棱音，您的专属秘书。"}>
+                    <RinneBubble title={`我是${personaSelf(rinneOutfit)}，${name}的${personaRole(rinneOutfit)}。`}>
                       {fill(copy.chat.emptyNoChannel, { name })}
                     </RinneBubble>
                   }

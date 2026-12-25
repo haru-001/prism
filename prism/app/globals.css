@@ -1,0 +1,362 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * 设计令牌：颜色、圆角、阴影都只在这里定义，组件里用 bg-card / text-muted / rounded-xl 这些名字引用。
+ * 配色：中性的暖灰做底，只留一个靛蓝色做强调（选中、焦点、链接）；主按钮用墨色实底，不用渐变。
+ * 文字对比度：浅色 ink/ground ≈ 15:1、muted/ground ≈ 5.1:1；深色 ink ≈ 15:1、muted ≈ 6.6:1（都过 WCAG AA）。
+ */
+:root {
+  --ground: #f7f7f5;
+  --card: #ffffff;
+  --side: #f1f1ee;
+  --ink: #1f1f23;
+  --muted: #64646c;
+  --rule: #e4e4df;
+  --rule-strong: #d4d4ce;
+  --soft: #efefeb;
+  --hover: #ebebe7;
+  --acc: #4f55d6;
+  --acc-ink: #3e44c2;
+  --primary: #1f1f23;
+  --on-primary: #ffffff;
+  --bubble: #ececf0;
+  /* 旧的品牌渐变只留给棱音相关的少量点缀；界面元素不再用 */
+  --g: linear-gradient(135deg, #6b6fe0, #4f8fd6 55%, #3aa79a);
+  --brand-rgb: 98 102 220;
+  --ok: #15803d;
+  --warn: #b45309;
+  --bad: #c62828;
+  --shadow-1: 0 1px 2px rgb(20 20 25 / 0.05);
+  --shadow-2: 0 4px 14px -4px rgb(20 20 25 / 0.12), 0 1px 3px rgb(20 20 25 / 0.06);
+  --icon-stroke: 1.75;
+  color-scheme: light;
+}
+
+.dark {
+  --ground: #111113;
+  --card: #18181b;
+  --side: #141416;
+  --ink: #ececef;
+  --muted: #a0a0aa;
+  --rule: #2a2a30;
+  --rule-strong: #3a3a42;
+  --soft: #1f1f24;
+  --hover: #232329;
+  --acc: #8b90ff;
+  --acc-ink: #a9acff;
+  --primary: #ececef;
+  --on-primary: #111113;
+  --bubble: #26262c;
+  --brand-rgb: 139 144 255;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-2: 0 8px 24px -6px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+/* 界面图标线条粗细（设置 → 图标），所有 lucide 图标统一 */
+[data-icons="thin"] {
+  --icon-stroke: 1.5;
+}
+[data-icons="bold"] {
+  --icon-stroke: 2.1;
+}
+svg.lucide {
+  stroke-width: var(--icon-stroke);
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-card: var(--card);
+  --color-side: var(--side);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-soft: var(--soft);
+  --color-acc: var(--acc);
+  --color-acc-ink: var(--acc-ink);
+  --color-hover: var(--hover);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-bubble: var(--bubble);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, Consolas, "Roboto Mono", "Liberation Mono", monospace;
+  /* 圆角收一档：卡片 12、按钮/输入框 8～10，少一点「圆滚滚」的模板感 */
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
+  --shadow-sm: var(--shadow-1);
+  --shadow: var(--shadow-1);
+  --shadow-md: var(--shadow-2);
+  --shadow-lg: var(--shadow-2);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 原来的彩色渐变块改成强调色实底（开关、发送按钮等少数地方用） */
+@utility grad {
+  background: var(--acc);
+}
+@utility grad-text {
+  color: var(--acc-ink);
+}
+@utility card {
+  @apply rounded-2xl border border-rule bg-card;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-on-primary hover:opacity-90 active:opacity-80;
+}
+@utility btn-ghost {
+  @apply btn border border-rule bg-card text-ink hover:border-rule-strong hover:bg-hover;
+}
+@utility btn-danger {
+  @apply btn border border-rule bg-card text-bad hover:border-bad/40 hover:bg-bad/5;
+}
+@utility btn-sm {
+  @apply px-2.5 py-1 text-xs rounded-md;
+}
+@utility input {
+  @apply w-full rounded-lg border border-rule bg-card px-3 py-2 text-base text-ink outline-none transition-colors placeholder:text-muted hover:border-rule-strong focus:border-acc focus:ring-3 focus:ring-acc/15 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm;
+}
+@utility label {
+  @apply mb-1.5 block text-xs font-medium text-muted;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-md border border-rule bg-card px-2 py-1 text-xs text-muted transition-colors hover:border-rule-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility chip-on {
+  @apply border-acc/60 bg-acc/8 text-acc-ink hover:border-acc/60 hover:text-acc-ink;
+}
+@utility tag {
+  @apply inline-flex items-center rounded px-1.5 py-px text-[10px] font-semibold leading-4;
+}
+@utility tag-chat {
+  @apply tag bg-sky-500/10 text-sky-700 dark:text-sky-300;
+}
+@utility tag-vision {
+  @apply tag bg-teal-500/10 text-teal-700 dark:text-teal-300;
+}
+@utility tag-image {
+  @apply tag bg-acc/10 text-acc-ink;
+}
+@utility navitem {
+  @apply flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm text-ink/75 transition-colors hover:bg-hover hover:text-ink;
+}
+@utility navitem-on {
+  @apply bg-hover font-medium text-ink;
+}
+@utility coach {
+  @apply flex items-start gap-2.5 rounded-xl bg-[#1f1f23] p-3 text-[13px] leading-relaxed text-white shadow-lg dark:bg-[#2a2a31] dark:ring-1 dark:ring-white/10;
+}
+@utility pill {
+  @apply mx-auto flex w-fit max-w-[92%] items-center gap-2 rounded-full border border-rule bg-card px-3 py-1.5 text-xs text-muted;
+}
+@utility num {
+  @apply inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-on-primary;
+}
+
+/* 键盘焦点：统一一圈强调色描边（鼠标点击不显示） */
+:where(a, button, [role="button"], [role="switch"], [role="radio"], [role="tab"], summary, select):focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+:where(input, textarea, select).input:focus-visible {
+  outline: none;
+}
+
+/* 选中文字 */
+::selection {
+  background: rgb(var(--brand-rgb) / 0.22);
+}
+
+/* ===== Markdown ===== */
+.md {
+  line-height: 1.75;
+  word-break: break-word;
+  font-size: 15px;
+}
+.md > *:first-child {
+  margin-top: 0;
+}
+.md > *:last-child {
+  margin-bottom: 0;
+}
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md table,
+.md pre {
+  margin: 0.6em 0;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  font-weight: 700;
+  margin: 1em 0 0.5em;
+  line-height: 1.4;
+}
+.md h1 {
+  font-size: 1.35em;
+}
+.md h2 {
+  font-size: 1.2em;
+}
+.md h3 {
+  font-size: 1.08em;
+}
+.md ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.md ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.md li {
+  margin: 0.2em 0;
+}
+.md a {
+  color: var(--acc-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md blockquote {
+  border-left: 3px solid var(--rule-strong);
+  padding: 0.1em 0 0.1em 0.9em;
+  color: var(--muted);
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 1em 0;
+}
+.md table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+  font-size: 0.92em;
+}
+.md th,
+.md td {
+  border: 1px solid var(--rule);
+  padding: 0.35em 0.7em;
+}
+.md th {
+  background: var(--soft);
+  font-weight: 600;
+  text-align: left;
+}
+.md :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--soft);
+  padding: 0.12em 0.4em;
+  border-radius: 6px;
+}
+.md pre {
+  padding: 0;
+  background: transparent;
+}
+.md .md-code pre {
+  margin: 0;
+}
+.md pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 0.9em 1em;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  background: #16161a;
+  border-radius: 0 0 10px 10px;
+}
+.md img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+
+.typing-caret::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: var(--acc);
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(110deg, var(--soft) 8%, var(--hover) 18%, var(--soft) 33%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--rule);
+  border-radius: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: var(--rule-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer,
+  .typing-caret::after {
+    animation: none;
+  }
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 手机上横向可滑的标签条：右侧渐隐，提示后面还有内容 */
+@media (max-width: 639px) {
+  .scroll-fade-x {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+}

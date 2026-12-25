@@ -38,7 +38,7 @@ export function ProviderCards({ value, onChange, disabled }: { value: ChannelTyp
             >
               <ProviderLogo type={t.type} />
               <span className="min-w-0">
-                <span className="block text-sm font-semibold">{t.label}</span>
+                <span className="block break-keep text-sm font-semibold">{t.label}</span>
                 <span className="block truncate text-xs text-muted">{t.sub}</span>
               </span>
             </button>
