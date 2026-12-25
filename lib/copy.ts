@@ -51,9 +51,10 @@ export const copy = {
   chat: {
     emptyTitle: "一切就绪。今天要处理什么？",
     emptyNoChannel: "目前还没有可用线路，请先到渠道页接入一条，我在那边等{name}。",
-    placeholder: "发消息，或输入 /图 生图、/视频 生成视频…",
-    placeholderImage: "描述你想要的画面，可以拖一张参考图进来…",
-    placeholderVideo: "描述画面和动作，比如：海边日落，镜头缓慢推近，浪花拍打礁石…",
+    // 占位文案保持一行：手机上两行会被输入框高度裁掉下半截（/图、/视频 的用法在提示条和探头提示里都有）
+    placeholder: "发消息，或输入 /图、/视频…",
+    placeholderImage: "描述你想要的画面…",
+    placeholderVideo: "描述画面和动作…",
     hint: "Enter 发送 · Shift+Enter 换行 · /视频 描述 生成视频",
     presetPick: "用预设开场：",
     noVision: "提醒一下：{model} 没有「识图」标签，可能看不到这张图。",

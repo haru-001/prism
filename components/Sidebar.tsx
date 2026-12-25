@@ -10,6 +10,7 @@ import { useApp } from "./AppContext";
 import { api } from "@/lib/client/api";
 import { dropConv, prefetchConv } from "@/lib/client/convCache";
 import { copy, fill, personaName } from "@/lib/copy";
+import { toast } from "./ui";
 import { useRinne } from "./rinne/RinneProvider";
 import type { ConversationMeta } from "@/lib/types";
 
@@ -33,7 +34,7 @@ function groupOf(ts: number) {
 }
 
 export function Sidebar() {
-  const { setConversations, channels, sidebarOpen, setSidebarOpen } = useApp();
+  const { setConversations, channels, sidebarOpen, setSidebarOpen, refreshConversations } = useApp();
   const [q, setQ] = useState("");
   const pathname = usePathname();
   const router = useRouter();
@@ -53,7 +54,10 @@ export function Sidebar() {
     setConversations((l) => l.filter((c) => c.id !== id));
     dropConv(id);
     if (pathname === `/c/${id}`) router.push("/");
-    await api(`/api/conversations/${id}`, { method: "DELETE" }).catch(() => {});
+    await api(`/api/conversations/${id}`, { method: "DELETE" }).catch(() => {
+      toast("删除失败，列表已恢复", "err");
+      void refreshConversations().catch(() => {});
+    });
   }
 
   const close = () => setSidebarOpen(false);
@@ -86,7 +90,12 @@ export function Sidebar() {
           </button>
           <label className="flex items-center gap-2 rounded-lg border border-rule bg-card px-2.5 py-1.5 transition-colors focus-within:border-acc focus-within:ring-3 focus-within:ring-acc/15 hover:border-rule-strong">
             <Search size={14} className="shrink-0 text-muted" />
-            <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索对话" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="w-full bg-transparent text-base outline-none placeholder:text-muted sm:text-sm" placeholder="搜索对话" aria-label="搜索对话" value={q} onChange={(e) => setQ(e.target.value)} />
+            {q && (
+              <button className="shrink-0 rounded-md p-0.5 text-muted hover:text-ink" onClick={() => setQ("")} aria-label="清空搜索">
+                <X size={14} />
+              </button>
+            )}
           </label>
         </div>
         <nav className="scroll-thin mt-2 flex-1 overflow-y-auto px-2">

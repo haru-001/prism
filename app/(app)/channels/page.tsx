@@ -148,9 +148,10 @@ export default function ChannelsPage() {
               return (
                 <div key={ch.id} className={`group px-3 py-2.5 sm:px-4 ${dim ? "bg-card/60" : "hover:bg-hover/50"}`}>
                   {/* 一行一个渠道：图标 · 名称和状态 · 地址 · 模型数/优先级 · 开关 · 操作 */}
-                  <div className="flex min-w-0 items-center gap-3">
+                  {/* 手机上一行塞不下名称+开关+四个操作按钮（会被卡片裁掉），操作按钮单独一行靠右 */}
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
                     <ProviderLogo type={ch.type} size={26} dim={dim} />
-                    <div className="flex w-36 shrink-0 flex-col sm:w-44">
+                    <div className="flex min-w-0 flex-1 flex-col sm:w-44 sm:flex-none">
                       <b className={`truncate text-sm leading-5 ${dim ? "text-muted" : ""}`} title={ch.name}>
                         {ch.name}
                       </b>
@@ -175,7 +176,7 @@ export default function ChannelsPage() {
                     <div className="shrink-0" title={ch.enabled ? "点击停用" : "点击启用"}>
                       <Toggle on={ch.enabled} onChange={(v) => setEnabled(ch, v)} />
                     </div>
-                    <div className="flex shrink-0 items-center gap-0.5">
+                    <div className="flex shrink-0 items-center gap-0.5 max-sm:basis-full max-sm:justify-end">
                       <button className="btn-ghost btn-sm px-1.5" title="获取模型" aria-label="获取模型" onClick={() => setEditing({ ch, fetch: true })}>
                         <CloudDownload size={14} />
                       </button>

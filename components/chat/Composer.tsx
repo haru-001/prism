@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Columns3, Check, Eye, Film, HelpCircle, ImagePlus, Loader2, MessageSquare, Paperclip, Palette, Square, Thermometer, X, ScrollText, Settings2 } from "lucide-react";
+import { ArrowUp, Columns3, Check, Eye, Film, HelpCircle, ImagePlus, ListPlus, Loader2, MessageSquare, Paperclip, Palette, Square, Thermometer, X, ScrollText, Settings2 } from "lucide-react";
 import Link from "next/link";
 import type { ModelGroup, Preset } from "@/lib/types";
 import type { Picked } from "./ModelPicker";
@@ -86,6 +86,8 @@ export function Composer(p: {
   temperature: number;
   setTemperature: (n: number) => void;
   streaming: boolean;
+  /** 对话还在加载：输入框先禁用，免得发出去把没加载完的历史覆盖掉 */
+  disabled?: boolean;
   onSend: () => void;
   onStop: () => void;
   showNums: boolean;
@@ -126,15 +128,29 @@ export function Composer(p: {
     const on = (e: MouseEvent) => {
       if (popRef.current && !popRef.current.contains(e.target as Node)) setPop("");
     };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPop("");
     document.addEventListener("mousedown", on);
-    return () => document.removeEventListener("mousedown", on);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", on);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [pop]);
 
   async function addFiles(files: File[]) {
     const imgs = files.filter((f) => f.type.startsWith("image/"));
-    if (!imgs.length) return;
-    setUploading((n) => n + imgs.length);
-    for (const f of imgs) {
+    if (!imgs.length) return toast("只能添加图片");
+    // 超出张数上限时先说清楚，不默默把先放的挤掉
+    let list = imgs;
+    if (!isVideo) {
+      const max = isImage ? 4 : 6;
+      const room = max - (isImage ? p.imageOpts.refs.length : p.attachments.length);
+      if (room <= 0) return toast(`最多 ${max} 张图`);
+      if (imgs.length > room) toast(`最多 ${max} 张图，只加了前 ${room} 张`);
+      list = imgs.slice(0, room);
+    }
+    setUploading((n) => n + list.length);
+    for (const f of list) {
       try {
         const url = await uploadImage(f);
         if (isVideo && p.setVideoOpts) {
@@ -162,7 +178,7 @@ export function Composer(p: {
   // 视频：要的图得齐；文生视频必须写描述，图生 / 首尾帧可以不写（用 Space 的默认描述）
   const vMode = VIDEO_MODES.find((m) => m.id === vo?.mode);
   const vImagesOk = !isVideo || !vMode || vo!.images.slice(0, vMode.images).filter(Boolean).length >= vMode.images;
-  const canSend = (isVideo ? !!p.input.trim() || (!!vMode && vMode.images > 0) : !!p.input.trim()) && vImagesOk && !uploading;
+  const canSend = !p.disabled && (isVideo ? !!p.input.trim() || (!!vMode && vMode.images > 0) : !!p.input.trim()) && vImagesOk && !uploading;
   const vSel = isVideo && vo ? resolveService(vo, p.videoCfg) : null;
   const vPreset = vSel?.provider === "hf" ? parseHfChoice(vSel.space, vo!.mode).preset : undefined;
   const vMaxSec = vPreset?.maxSec ?? 6;
@@ -195,7 +211,7 @@ export function Composer(p: {
       />
 
       {/* 顶部：模式切换 + 选项 */}
-      <div className="mb-2 flex flex-wrap items-center gap-1.5" ref={popRef}>
+      <div className="relative mb-2 flex flex-wrap items-center gap-1.5" ref={popRef}>
         <div className="relative flex rounded-xl bg-soft p-0.5">
           {p.showNums && (
             <span className="absolute -left-2 -top-2 z-10">
@@ -203,12 +219,14 @@ export function Composer(p: {
             </span>
           )}
           <button
-            className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${!isImage ? "bg-card text-ink shadow-sm" : "text-muted"}`}
+            aria-pressed={p.mode === "chat"}
+            className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${p.mode === "chat" ? "bg-card text-ink shadow-sm" : "text-muted"}`}
             onClick={() => p.setMode("chat")}
           >
             <MessageSquare size={14} /> 对话
           </button>
           <button
+            aria-pressed={isImage}
             className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${isImage ? "bg-card text-ink shadow-sm" : "text-muted"}`}
             onClick={() => p.setMode("image")}
           >
@@ -216,6 +234,7 @@ export function Composer(p: {
           </button>
           {p.setVideoOpts && (
             <button
+              aria-pressed={isVideo}
               className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${isVideo ? "bg-card text-ink shadow-sm" : "text-muted"}`}
               onClick={() => p.setMode("video")}
               data-testid="mode-video"
@@ -242,7 +261,7 @@ export function Composer(p: {
               ))}
             </div>
             <select
-              className="chip max-w-[46vw] cursor-pointer outline-none sm:max-w-[260px]"
+              className="chip max-w-[54vw] cursor-pointer outline-none sm:max-w-[260px]"
               value={vo.service}
               data-testid="video-service"
               title="用哪个视频服务"
@@ -281,7 +300,8 @@ export function Composer(p: {
                 <option value="1:1">1:1 方形</option>
               </select>
             )}
-            <Link href="/settings#video" className="chip" title="视频服务的 Key、Space 和使用说明">
+            {/* 手机上选项已经排满两行，「说明」单独占一行太挤；没配 Key 时下方警告条里有「去添加」入口 */}
+            <Link href="/settings#video" className="chip max-sm:hidden" title="视频服务的 Key、Space 和使用说明">
               <HelpCircle size={14} /> 说明
             </Link>
           </>
@@ -321,8 +341,8 @@ export function Composer(p: {
             <button className="chip" onClick={() => p.fileInputRef.current?.click()} title="附图片给模型识别">
               <Paperclip size={14} /> 图片
             </button>
-            <div className="relative">
-              <button className={`chip ${p.system ? "!text-acc-ink" : ""}`} onClick={() => setPop(pop === "system" ? "" : "system")}>
+            <div>
+              <button aria-expanded={pop === "system"} className={`chip ${p.system ? "!text-acc-ink" : ""}`} onClick={() => setPop(pop === "system" ? "" : "system")}>
                 <ScrollText size={14} /> 系统提示词{p.system ? " · 已设" : ""}
               </button>
               {pop === "system" && (
@@ -357,8 +377,8 @@ export function Composer(p: {
                 </div>
               )}
             </div>
-            <div className="relative">
-              <button className="chip" onClick={() => setPop(pop === "temp" ? "" : "temp")}>
+            <div>
+              <button aria-expanded={pop === "temp"} className="chip" onClick={() => setPop(pop === "temp" ? "" : "temp")}>
                 <Thermometer size={14} /> 温度 {p.temperature.toFixed(1)}
               </button>
               {pop === "temp" && (
@@ -377,8 +397,9 @@ export function Composer(p: {
               )}
             </div>
             {p.setCompare && (
-              <div className="relative">
+              <div>
                 <button
+                  aria-expanded={pop === "compare"}
                   className={`chip ${compare.length ? "!border-acc !text-acc-ink" : ""}`}
                   onClick={() => setPop(pop === "compare" ? "" : "compare")}
                   title="同一个问题让多个模型并排回答"
@@ -386,7 +407,7 @@ export function Composer(p: {
                   <Columns3 size={14} /> 并排{compare.length ? ` · ${compare.length + 1} 个模型` : ""}
                 </button>
                 {pop === "compare" && (
-                  <div className="card absolute bottom-full right-0 z-30 mb-2 w-[min(86vw,340px)] p-3 shadow-2xl sm:left-0 sm:right-auto">
+                  <div className="card absolute bottom-full left-0 z-30 mb-2 w-[min(86vw,340px)] p-3 shadow-2xl">
                     <div className="label">再挑最多 3 个模型，和当前模型并排回答</div>
                     <div className="scroll-thin max-h-64 overflow-y-auto pr-1">
                       {(p.catalog || [])
@@ -491,8 +512,7 @@ export function Composer(p: {
             </div>
           )}
           <p className="mb-5 min-w-0 flex-1 text-[11px] leading-snug text-muted">
-            {vMode.images === 2 ? "放开头和结尾两张图，描述写中间发生了什么。" : "放一张图，描述写它要怎么动；不写描述就让画面自然动起来。"}
-            {vSel?.provider === "zhipu" ? " 图片会压缩成 JPEG 后交给智谱。" : " 图片会先上传到 Space 的临时目录。"}
+            {vMode.images === 2 ? "开头、结尾各一张，描述写中间发生了什么。" : "描述写它要怎么动，不写就自然动起来。"}
           </p>
         </div>
       )}
@@ -548,22 +568,54 @@ export function Composer(p: {
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (!p.streaming && canSend) p.onSend();
+              // 生成中也能发：对话 / 生图会排队，当前生成完依次执行（视频直接提交）
+              if (canSend) p.onSend();
             }
           }}
-          placeholder={isVideo ? copy.chat.placeholderVideo : isImage ? copy.chat.placeholderImage : copy.chat.placeholder}
-          className="scroll-thin max-h-60 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] leading-relaxed outline-none placeholder:text-muted"
+          disabled={p.disabled}
+          placeholder={
+            p.disabled
+              ? "对话加载中…"
+              : p.streaming && !isVideo
+                ? "可先写下一条，发送后排队…"
+                : isVideo
+                  ? copy.chat.placeholderVideo
+                  : isImage
+                    ? copy.chat.placeholderImage
+                    : copy.chat.placeholder
+          }
+          className="scroll-thin max-h-60 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-relaxed outline-none placeholder:text-muted disabled:opacity-60 sm:text-[15px]"
         />
-        {p.streaming ? (
-          <button className="mb-1 flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary" onClick={p.onStop} aria-label="停止">
+        {p.streaming && (
+          <button
+            className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-rule bg-card text-ink hover:bg-hover"
+            onClick={p.onStop}
+            aria-label="停止生成"
+            title="停止当前生成（排队中的会接着发）"
+          >
             <Square size={14} fill="currentColor" />
           </button>
-        ) : (
+        )}
+        {p.streaming && !isVideo ? (
+          // 生成中：发送键变成「加入队列」，输入框里有内容时才亮
           <button
-            className="mb-1 flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary transition-opacity hover:opacity-90 disabled:bg-rule-strong disabled:text-muted disabled:opacity-100"
+            className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary transition-opacity hover:opacity-90 disabled:bg-rule-strong disabled:text-muted disabled:opacity-100"
+            disabled={!canSend}
+            onClick={p.onSend}
+            aria-label="加入队列"
+            title={uploading ? "图片上传中" : "加入队列，当前生成完自动发送"}
+            data-testid="queue-send"
+          >
+            <ListPlus size={18} />
+          </button>
+        ) : (
+          // 视频是异步任务，不排队：生成中切到视频也能直接提交
+          <button
+            className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary transition-opacity hover:opacity-90 disabled:bg-rule-strong disabled:text-muted disabled:opacity-100"
             disabled={!canSend}
             onClick={p.onSend}
             aria-label="发送"
+            title={uploading ? "图片上传中" : "发送"}
           >
             <ArrowUp size={18} />
           </button>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import Link from "next/link";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import type { ModelGroup } from "@/lib/types";
 import { channelTypeInfo } from "@/lib/models";
 import { CapTags, ModelAvatar } from "../ui";
@@ -31,8 +32,19 @@ export function ModelPicker({
     const on = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", on);
-    return () => document.removeEventListener("mousedown", on);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", on);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  // 桌面端打开就聚焦搜索；手机上不自动弹键盘挡住列表
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (open && window.matchMedia("(hover: hover) and (pointer: fine)").matches) searchRef.current?.focus();
   }, [open]);
 
   const groups = useMemo(() => {
@@ -48,6 +60,8 @@ export function ModelPicker({
   return (
     <div className="relative" ref={ref}>
       <button
+        aria-haspopup="listbox"
+        aria-expanded={open}
         className="flex max-w-[70vw] items-center gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-hover sm:max-w-md"
         onClick={() => setOpen((v) => !v)}
       >
@@ -60,10 +74,15 @@ export function ModelPicker({
         <ChevronDown size={16} className="shrink-0 text-muted" />
       </button>
       {open && (
-        <div className="card absolute left-0 top-full z-40 mt-1 w-[min(92vw,380px)] overflow-hidden shadow-2xl">
+        <div className="card absolute -left-10 top-full z-40 mt-1 w-[min(calc(100vw-24px),380px)] overflow-hidden shadow-2xl md:left-0">
           <div className="flex items-center gap-2 border-b border-rule px-3 py-2">
             <Search size={14} className="text-muted" />
-            <input autoFocus className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索模型或渠道" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input ref={searchRef} className="w-full bg-transparent text-base outline-none placeholder:text-muted sm:text-sm" placeholder="搜索模型或渠道" aria-label="搜索模型或渠道" value={q} onChange={(e) => setQ(e.target.value)} />
+          {q && (
+            <button className="shrink-0 rounded-md p-1 text-muted hover:text-ink" onClick={() => setQ("")} aria-label="清空搜索">
+              <X size={14} />
+            </button>
+          )}
           </div>
           <div className="scroll-thin max-h-[60vh] overflow-y-auto p-1.5">
             {groups.map((g) => (
@@ -97,7 +116,17 @@ export function ModelPicker({
                 })}
               </div>
             ))}
-            {!groups.length && <p className="px-3 py-6 text-center text-xs text-muted">{catalog.length ? "没有匹配的模型" : "还没有启用的模型，去渠道页添加吧"}</p>}
+            {!groups.length &&
+              (catalog.length ? (
+                <p className="px-3 py-6 text-center text-xs text-muted">没有匹配的模型</p>
+              ) : (
+                <p className="px-3 py-6 text-center text-xs text-muted">
+                  还没有启用的模型。
+                  <Link href="/channels" className="font-semibold text-acc-ink hover:underline" onClick={() => setOpen(false)}>
+                    去渠道页添加
+                  </Link>
+                </p>
+              ))}
           </div>
         </div>
       )}

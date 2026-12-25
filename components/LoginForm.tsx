@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eye, EyeOff, LogIn } from "lucide-react";
+import { Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { api } from "@/lib/client/api";
 import { copy } from "@/lib/copy";
 import { Brand } from "./Logo";
@@ -68,15 +68,17 @@ export function LoginForm() {
                 autoFocus
                 autoComplete="current-password"
                 value={pw}
-                onChange={(e) => setPw(e.target.value)}
+                disabled={busy}
+                aria-invalid={!!err}
+                onChange={(e) => { setPw(e.target.value); setErr(""); }}
                 placeholder="••••••••"
               />
-              <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink" onClick={() => setShow((v) => !v)} aria-label={show ? "隐藏密码" : "显示密码"}>
+              <button type="button" disabled={busy} className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted hover:text-ink disabled:opacity-50" onClick={() => setShow((v) => !v)} aria-label={show ? "隐藏密码" : "显示密码"}>
                 {show ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
             <button className="btn-primary mt-5 w-full" disabled={!pw || busy}>
-              <LogIn size={16} /> {busy ? "登录中…" : "登录"}
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />} {busy ? "登录中…" : "登录"}
             </button>
           </form>
         </RinneScene>

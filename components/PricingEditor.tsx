@@ -85,14 +85,14 @@ export default function PricingEditor({ onSaved }: { onSaved?: () => void }) {
             </div>
             {rows.map((r, i) => (
               <div key={i} className="grid grid-cols-[1fr_28px] gap-2 sm:grid-cols-[1fr_88px_88px_88px_28px]" data-testid="price-row">
-                <input className="input !py-1.5 font-mono text-sm" value={r.pattern} placeholder="gpt-4o*" onChange={(e) => set(i, { pattern: e.target.value })} />
+                <input className="input !py-1.5 font-mono sm:text-sm" value={r.pattern} placeholder="gpt-4o*" onChange={(e) => set(i, { pattern: e.target.value })} />
                 <button className="rounded-lg text-muted hover:bg-hover hover:text-bad sm:order-last" onClick={() => (setDirty(true), setRows((l) => l!.filter((_, j) => j !== i)))} aria-label="删除这条单价">
                   <X size={14} className="mx-auto" />
                 </button>
                 <div className="col-span-2 grid grid-cols-3 gap-2 sm:col-span-1 sm:contents">
-                  <input className="input !py-1.5 text-sm" type="number" min={0} step="0.01" placeholder="输入" value={r.input} onChange={(e) => set(i, { input: e.target.value })} />
-                  <input className="input !py-1.5 text-sm" type="number" min={0} step="0.01" placeholder="输出" value={r.output} onChange={(e) => set(i, { output: e.target.value })} />
-                  <input className="input !py-1.5 text-sm" type="number" min={0} step="0.001" placeholder="每次" value={r.perRequest} onChange={(e) => set(i, { perRequest: e.target.value })} />
+                  <input className="input !py-1.5 sm:text-sm" type="number" min={0} step="0.01" placeholder="输入" value={r.input} onChange={(e) => set(i, { input: e.target.value })} />
+                  <input className="input !py-1.5 sm:text-sm" type="number" min={0} step="0.01" placeholder="输出" value={r.output} onChange={(e) => set(i, { output: e.target.value })} />
+                  <input className="input !py-1.5 sm:text-sm" type="number" min={0} step="0.001" placeholder="每次" value={r.perRequest} onChange={(e) => set(i, { perRequest: e.target.value })} />
                 </div>
               </div>
             ))}

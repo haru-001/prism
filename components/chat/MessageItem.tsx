@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Brain, ChevronDown, Copy, Download, Film, PencilLine, RefreshCw, TriangleAlert } from "lucide-react";
+import { Brain, ChevronDown, Copy, Download, Film, Pencil, PencilLine, RefreshCw, TriangleAlert } from "lucide-react";
 import type { ChatMsg } from "@/lib/types";
 import { fmtMs } from "@/lib/client/api";
 import { copy as C, fill } from "@/lib/copy";
@@ -86,7 +86,7 @@ export function ImageGrid({
             <img src={thumbOf(u, small || urls.length > 1 ? 512 : 1024)} alt="" className="block h-auto w-full object-cover" loading="lazy" decoding="async" />
           </a>
           {!small && (
-            <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-gradient-to-t from-black/60 to-transparent p-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+            <div className="absolute inset-x-0 bottom-0 flex flex-wrap justify-end gap-1 bg-gradient-to-t from-black/60 to-transparent p-2 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
               <button className="rounded-lg bg-white/90 px-2 py-1 text-xs text-[#1b1830] hover:bg-white" onClick={() => downloadImage(u)}>
                 <Download size={12} className="mr-1 inline" />
                 下载
@@ -150,6 +150,8 @@ export function MessageItem({
   onAnimateImage,
   onRegenImage,
   onRegenVideo,
+  onEdit,
+  editHint,
   firstErrorTip,
   onFirstErrorSeen,
   promptDone,
@@ -162,12 +164,18 @@ export function MessageItem({
   onAnimateImage?: (url: string) => void;
   onRegenImage?: () => void;
   onRegenVideo?: () => void;
+  /** 编辑这条用户消息并重发（生成中 / 有排队时不传，按钮就不出现） */
+  onEdit?: (text: string) => void;
+  /** 编辑框下面的一行说明，比如「后面的 3 条会保留为旧分支」 */
+  editHint?: string;
   firstErrorTip?: boolean;
   onFirstErrorSeen?: () => void;
   /** 生图/视频的提示词，后面已经出了结果：默认折叠成一行 */
   promptDone?: boolean;
 }) {
   const [showReason, setShowReason] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
   const [promptOpen, setPromptOpen] = useState(false);
   const [revisedOpen, setRevisedOpen] = useState(false);
   const callName = useApp().name;
@@ -175,6 +183,12 @@ export function MessageItem({
   // 这次会话里刚生成完的图：在图下面配一段棱音「成功」的短视频（刷新后看历史不再出现）
   const [wasPending, setWasPending] = useState(!!m.pending);
   const [justDone, setJustDone] = useState(false);
+  // 成功小场景只出现一会儿就退场，不长期占着对话流
+  useEffect(() => {
+    if (!justDone) return;
+    const t = setTimeout(() => setJustDone(false), 8000);
+    return () => clearTimeout(t);
+  }, [justDone]);
   useEffect(() => {
     if (m.pending) setWasPending(true);
     else if (wasPending) {
@@ -191,11 +205,44 @@ export function MessageItem({
       </div>
     );
 
-  if (m.role === "user")
+  if (m.role === "user") {
+    const submitEdit = () => {
+      const t = draft.trim();
+      if (!t || !onEdit) return;
+      setEditing(false);
+      if (t !== m.text) onEdit(t);
+    };
     return (
-      <div className="flex flex-col items-end gap-2">
+      <div className="group flex flex-col items-end gap-1">
         {!!m.images?.length && <ImageGrid urls={m.images} small />}
-        {m.text &&
+        {editing ? (
+          <div className="w-full max-w-[85%] rounded-2xl rounded-br-md border border-acc/50 bg-card p-2.5 shadow-sm" data-testid="edit-box">
+            <textarea
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  submitEdit();
+                } else if (e.key === "Escape") setEditing(false);
+              }}
+              rows={Math.min(10, Math.max(2, draft.split("\n").length))}
+              className="scroll-thin max-h-60 w-full resize-y bg-transparent px-1.5 py-1 text-[15px] leading-relaxed outline-none"
+              aria-label="编辑这条消息"
+            />
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {editHint && <span className="min-w-0 flex-1 text-[11px] leading-snug text-muted">{editHint}</span>}
+              <button className="btn-ghost btn-sm ml-auto" onClick={() => setEditing(false)}>
+                取消
+              </button>
+              <button className="btn-primary btn-sm" disabled={!draft.trim()} onClick={submitEdit} title="Ctrl/⌘ + Enter">
+                保存并重发
+              </button>
+            </div>
+          </div>
+        ) : (
+          m.text &&
           (promptDone && !promptOpen ? (
             // 已经出图/出视频的旧提示词：折叠成一行，点开看全文
             <button
@@ -220,9 +267,35 @@ export function MessageItem({
                 </button>
               )}
             </div>
-          ))}
+          ))
+        )}
+        {!editing && (m.text || m.edited) && (
+          <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+            {m.edited && <span className="mr-0.5 text-[11px] text-muted">已编辑</span>}
+            {m.text && (
+              <button className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink" title="复制" aria-label="复制这条消息" onClick={() => copyText(m.text)}>
+                <Copy size={14} />
+              </button>
+            )}
+            {onEdit && (
+              <button
+                className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink"
+                title="编辑并重发"
+                aria-label="编辑并重发"
+                data-testid="edit-msg"
+                onClick={() => {
+                  setDraft(m.text);
+                  setEditing(true);
+                }}
+              >
+                <Pencil size={14} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
+  }
 
   const meta = [m.channel, fmtMs(m.latencyMs), m.usage ? `${m.usage.input} → ${m.usage.output} tokens` : ""].filter(Boolean).join(" · ");
 
@@ -245,7 +318,7 @@ export function MessageItem({
 
         {!!m.reasoning && (
           <div className="mb-2">
-            <button className="chip" onClick={() => setShowReason((v) => !v)}>
+            <button className="chip" aria-expanded={showReason} onClick={() => setShowReason((v) => !v)}>
               <Brain size={12} /> {m.pending && !m.text ? "思考中…" : "思考过程"}
               <ChevronDown size={12} className={showReason ? "rotate-180" : ""} />
             </button>
@@ -404,19 +477,19 @@ export function MessageItem({
         )}
 
         {!m.pending && (
-          <div className="mt-1.5 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+          <div className="mt-1.5 flex gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
             {m.text && (
-              <button className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink" title="复制" onClick={() => copyText(m.text)}>
+              <button className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink" title="复制" aria-label="复制这条回答" onClick={() => copyText(m.text)}>
                 <Copy size={14} />
               </button>
             )}
             {isLast && onRegenerate && m.mode !== "image" && m.mode !== "video" && (
-              <button className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink" title="重新生成" onClick={onRegenerate}>
+              <button className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink" title="重新生成" aria-label="重新生成" onClick={onRegenerate}>
                 <RefreshCw size={14} />
               </button>
             )}
             {m.mode === "image" && onRegenImage && m.error && (
-              <button className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink" title="重试" onClick={onRegenImage}>
+              <button className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink" title="重试" aria-label="重试生图" onClick={onRegenImage}>
                 <RefreshCw size={14} />
               </button>
             )}

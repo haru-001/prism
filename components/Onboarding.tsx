@@ -29,7 +29,8 @@ function Tip({ children }: { children: React.ReactNode }) {
 
 export function Onboarding({ passwordMode, needSetupCode = false, channelCount, name }: { passwordMode: PwMode; needSetupCode?: boolean; channelCount: number; name: string }) {
   const persona = personaSelf(useRinne().outfit);
-  const [step, setStep] = useState(1);
+  // 密码已经设好（环境变量或之前设过）时第 1 步没有可做的事，直接从接线路开始，少一次点击
+  const [step, setStep] = useState(passwordMode === "none" ? 1 : 2);
   const [pwMode, setPwMode] = useState<PwMode>(passwordMode);
   const [existing, setExisting] = useState(channelCount);
 
@@ -264,9 +265,9 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
                     autoComplete="new-password"
                     placeholder="至少 6 位"
                     value={pw}
-                    onChange={(e) => setPw(e.target.value)}
+                    onChange={(e) => { setPw(e.target.value); setErr(""); }}
                   />
-                  <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink" onClick={() => setShowPw((v) => !v)} aria-label="显示或隐藏密码">
+                  <button type="button" className="absolute right-1 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted hover:text-ink" onClick={() => setShowPw((v) => !v)} aria-label="显示或隐藏密码">
                     {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
@@ -282,7 +283,7 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
                       autoComplete="off"
                       placeholder="Vercel 环境变量里的 PRISM_SECRET"
                       value={code}
-                      onChange={(e) => setCode(e.target.value)}
+                      onChange={(e) => { setCode(e.target.value); setErr(""); }}
                     />
                   </div>
                 )}
@@ -306,9 +307,14 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
         )}
 
         {step === 2 && (
-          <div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy) void connect();
+            }}
+          >
             <h1 className="text-xl font-bold">{copy.onboarding.step2Title}</h1>
-            <ProviderCards value={type} onChange={pickType} />
+            <ProviderCards value={type} onChange={pickType} disabled={busy} />
             <div className="mt-4">
               <label className="label" htmlFor="base">
                 Base URL
@@ -318,7 +324,8 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
                 className="input font-mono"
                 placeholder={type === "compatible" ? "https://your-relay.example.com" : CHANNEL_TYPES.find((x) => x.type === type)?.base}
                 value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
+                disabled={busy}
+                onChange={(e) => { setBaseUrl(e.target.value); setErr(""); }}
               />
               <Tip>
                 {copy.onboarding.tipV1}
@@ -341,7 +348,8 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
                 autoComplete="off"
                 placeholder={channelId ? "留空则沿用刚才填的 Key" : "sk-…"}
                 value={key}
-                onChange={(e) => setKey(e.target.value)}
+                disabled={busy}
+                onChange={(e) => { setKey(e.target.value); setErr(""); }}
               />
               <Tip>{copy.onboarding.tipKey}</Tip>
             </div>
@@ -350,24 +358,24 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
                 <label className="label" htmlFor="ver">
                   API 版本
                 </label>
-                <input id="ver" className="input font-mono" value={apiVersion} onChange={(e) => setApiVersion(e.target.value)} />
+                <input id="ver" className="input font-mono" value={apiVersion} disabled={busy} onChange={(e) => setApiVersion(e.target.value)} />
               </div>
             )}
             {err && <p className="mt-3 text-sm text-bad">{err}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <button className="btn-primary" onClick={connect} disabled={busy}>
+              <button className="btn-primary" type="submit" disabled={busy}>
                 {busy && <Loader2 size={16} className="animate-spin" />} {busy ? "连接中…" : "连接并获取模型"}
               </button>
               {existing > 0 && (
-                <button className="btn-ghost" onClick={() => finish(false)} disabled={busy}>
+                <button type="button" className="btn-ghost" onClick={() => finish(false)} disabled={busy}>
                   直接去聊天
                 </button>
               )}
-              <button className="ml-auto text-xs text-muted hover:text-ink" onClick={() => finish(false)} disabled={busy}>
+              <button type="button" className="ml-auto text-xs text-muted hover:text-ink" onClick={() => finish(false)} disabled={busy}>
                 {copy.onboarding.skip}
               </button>
             </div>
-          </div>
+          </form>
         )}
 
         {step === 3 && (
@@ -376,7 +384,7 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
             {models.length > 12 && (
               <label className="mb-3 flex items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5">
                 <Search size={14} className="text-muted" />
-                <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索模型…" value={q} onChange={(e) => setQ(e.target.value)} />
+                <input className="w-full bg-transparent text-base outline-none placeholder:text-muted sm:text-sm" placeholder="搜索模型…" aria-label="搜索模型" value={q} onChange={(e) => setQ(e.target.value)} />
               </label>
             )}
             <div className="flex flex-wrap gap-1.5">
@@ -385,6 +393,8 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
                 return (
                   <button
                     key={m}
+                    type="button"
+                    aria-pressed={on}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
                       on ? "border-acc bg-soft text-acc-ink" : "border-rule bg-card text-muted hover:text-ink"
                     }`}
@@ -413,14 +423,14 @@ export function Onboarding({ passwordMode, needSetupCode = false, channelCount, 
                   }
                 }}
               />
-              <button className="btn-ghost shrink-0" onClick={addManual}>
+              <button className="btn-ghost shrink-0" onClick={addManual} disabled={!manual.trim()}>
                 <Plus size={14} /> 添加
               </button>
             </div>
             <p className="mt-3 text-xs text-muted">已选 {selected.length} 个。之后还能在渠道页里改。</p>
             {err && <p className="mt-3 text-sm text-bad">{err}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-2">
-              <button className="btn-primary" onClick={() => finish(true)} disabled={busy}>
+              <button className="btn-primary" onClick={() => finish(true)} disabled={busy || !selected.length}>
                 {busy && <Loader2 size={16} className="animate-spin" />} {copy.onboarding.finish}
               </button>
               <button className="btn-ghost" onClick={addAnother} disabled={busy}>

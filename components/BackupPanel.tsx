@@ -48,8 +48,17 @@ function Names({ list, more }: { list: string[]; more?: number }) {
   );
 }
 
+const TABS = [
+  { k: "enc", t: "加密备份" },
+  { k: "full", t: "完整备份" },
+  { k: "server", t: "服务端备份" },
+] as const;
+type Tab = (typeof TABS)[number]["k"];
+
+/** 备份与恢复：加密 / 完整 / 服务端三入口合成一个页签组，切页签不卸载，已选文件和预览都保留 */
 export default function BackupPanel() {
   const { refresh, refreshConversations } = useApp();
+  const [tab, setTab] = useState<Tab>("enc");
   const [secs, setSecs] = useState<Sec[]>(["channels", "settings", "tokens", "conversations"]);
   const [pw, setPw] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -92,6 +101,8 @@ export default function BackupPanel() {
   async function onFile(f: File | undefined) {
     setPreview(null);
     if (!f) return;
+    // 清掉 input 的值，同一个文件也能重新选
+    if (fileRef.current) fileRef.current.value = "";
     if (f.size > MAX_UPLOAD) return toast("备份文件超过 4.3MB，超出了 Vercel 的上传上限。可以在本地运行 Prism 恢复，或者分开备份会话。", "err");
     setFile({ name: f.name, text: await f.text() });
   }
@@ -134,21 +145,48 @@ export default function BackupPanel() {
   const toggle = (arr: Sec[], k: Sec) => (arr.includes(k) ? arr.filter((x) => x !== k) : [...arr, k]);
 
   return (
-    <div className="space-y-5" data-testid="backup-panel">
+    <div data-testid="backup-panel">
       <IdolSay>{copy.backup.say}</IdolSay>
 
+      <div role="tablist" aria-label="备份方式" className="mt-4 flex gap-1 rounded-xl bg-soft p-1">
+        {TABS.map((t) => (
+          <button
+            key={t.k}
+            role="tab"
+            aria-selected={tab === t.k}
+            className={`flex-1 rounded-lg px-2 py-1.5 text-sm transition-colors ${tab === t.k ? "bg-card font-medium text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+            onClick={() => setTab(t.k)}
+          >
+            {t.t}
+          </button>
+        ))}
+      </div>
+
+      <div className={tab === "enc" ? "mt-5 space-y-5" : "hidden"}>
       <div>
         <div className="label">导出哪些内容</div>
         <div className="flex flex-wrap gap-1.5">
           {SECTIONS.map((s) => (
-            <button key={s.k} className={`chip ${secs.includes(s.k) ? "chip-on" : ""}`} onClick={() => setSecs(toggle(secs, s.k))}>
+            <button key={s.k} aria-pressed={secs.includes(s.k)} className={`chip ${secs.includes(s.k) ? "chip-on" : ""}`} onClick={() => setSecs(toggle(secs, s.k))}>
               {s.l}
             </button>
           ))}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <input className="input max-w-xs flex-1" type="password" autoComplete="new-password" placeholder="设一个备份密码（至少 6 位）" value={pw} onChange={(e) => setPw(e.target.value)} />
-          <button className="btn-primary" onClick={() => void doExport()} disabled={exporting}>
+          <input
+            className="input max-w-xs flex-1"
+            type="password"
+            autoComplete="new-password"
+            placeholder="备份密码（至少 6 位）"
+            aria-label="备份密码"
+            value={pw}
+            disabled={exporting}
+            onChange={(e) => setPw(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && pw.length >= 6 && secs.length && !exporting) void doExport();
+            }}
+          />
+          <button className="btn-primary" onClick={() => void doExport()} disabled={exporting || pw.length < 6 || !secs.length} title={!secs.length ? "至少选一项" : pw.length < 6 ? "备份密码至少 6 位" : undefined}>
             {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} 导出加密备份
           </button>
         </div>
@@ -159,10 +197,22 @@ export default function BackupPanel() {
         <div className="label">从备份恢复</div>
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".prismbak,application/json,application/octet-stream" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
-          <button className="btn-ghost" onClick={() => fileRef.current?.click()}>
-            <FileUp size={14} /> {file ? file.name : "选择备份文件"}
+          <button className="btn-ghost max-w-full" onClick={() => fileRef.current?.click()} title={file?.name}>
+            <FileUp size={14} className="shrink-0" /> <span className="truncate">{file ? file.name : "选择备份文件"}</span>
           </button>
-          <input className="input max-w-xs flex-1" type="password" autoComplete="off" placeholder="备份密码" value={rpw} onChange={(e) => setRpw(e.target.value)} />
+          <input
+            className="input max-w-xs flex-1"
+            type="password"
+            autoComplete="off"
+            placeholder="备份密码"
+            aria-label="恢复用的备份密码"
+            value={rpw}
+            disabled={previewing || restoring}
+            onChange={(e) => setRpw(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && file && rpw && !previewing) void doPreview();
+            }}
+          />
           <button className="btn-ghost" onClick={() => void doPreview()} disabled={!file || !rpw || previewing}>
             {previewing ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} 先预览
           </button>
@@ -225,8 +275,10 @@ export default function BackupPanel() {
         )}
       </div>
 
-      <div className="border-t border-rule pt-4">
-        <FullBackupPanel />
+      </div>
+
+      <div className={tab === "enc" ? "hidden" : "mt-5"}>
+        <FullBackupPanel tab={tab === "server" ? "server" : "full"} />
       </div>
     </div>
   );

@@ -107,7 +107,7 @@ export default function PresetManager() {
             </div>
             <div>
               <div className="label">系统提示词</div>
-              <textarea className="input min-h-36 text-sm" value={edit.system} onChange={(e) => setEdit({ ...edit, system: e.target.value })} placeholder="你是一位专业的翻译……" />
+              <textarea className="input min-h-36 sm:text-sm" value={edit.system} onChange={(e) => setEdit({ ...edit, system: e.target.value })} placeholder="你是一位专业的翻译……" />
             </div>
             <div>
               <div className="label">温度（可不填，不填就用当前对话的）</div>

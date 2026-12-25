@@ -68,7 +68,7 @@ export function MineGrid({ onEdit, loaded }: { onEdit: (p?: Partial<UserPrompt>)
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-2 sm:max-w-sm">
           <Search size={16} className="text-muted" />
-          <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索我的提示词" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="w-full bg-transparent text-base outline-none sm:text-sm placeholder:text-muted" placeholder="搜索我的提示词" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <button className="btn-primary" onClick={() => onEdit()} data-testid="prompt-new">
           <Plus size={16} /> 新建提示词
@@ -199,7 +199,7 @@ export function SavedList({ kind, manifest, onOpenSx }: { kind: "fav" | "recent"
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-2 sm:max-w-sm">
           <Search size={16} className="text-muted" />
-          <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder={kind === "fav" ? "搜索收藏" : "搜索最近使用"} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="w-full bg-transparent text-base outline-none sm:text-sm placeholder:text-muted" placeholder={kind === "fav" ? "搜索收藏" : "搜索最近使用"} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <span className="text-xs text-muted">{list.length} 条</span>
         <div className="ml-auto flex gap-1.5">

@@ -77,7 +77,7 @@ function Trend({ days, metric, currency }: { days: Bucket[]; metric: "tokens" | 
         <span>{days[0]?.key.slice(5)}</span>
         <span>{days[days.length - 1]?.key.slice(5)}</span>
       </div>
-      <div className="mt-1 h-5 text-center text-xs text-muted">{h ? `${h.key}：${label(h)}` : "把鼠标移到柱子上看当天数字"}</div>
+      <div className="mt-1 h-5 text-center text-xs text-muted">{h ? `${h.key}：${label(h)}` : "点柱子看当天数字"}</div>
     </div>
   );
 }

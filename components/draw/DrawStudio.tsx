@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
+  Check,
   Copy,
   Download,
   ImagePlus,
@@ -20,7 +21,8 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppContext";
-import { Modal, PageHeader, copyText, toast } from "@/components/ui";
+import { Empty, Modal, PageHeader, copyText, toast } from "@/components/ui";
+import { IdolAvatar } from "@/components/Logo";
 import { api, fmtMs, fmtTime, uploadImage } from "@/lib/client/api";
 import { imgSrc, thumbOf } from "@/lib/client/thumb";
 import { aspectOfSize, imageProfile, sizeForRatio, sizeLabel } from "@/lib/draw/profiles";
@@ -101,6 +103,9 @@ export function DrawStudio() {
   const [hist, setHist] = useState<GalleryItem[] | null>(null);
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [justQueued, setJustQueued] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -176,6 +181,7 @@ export function DrawStudio() {
 
   // 历史作品：图库里的图片，一次一页
   const loadHist = useCallback(async (offset = 0) => {
+    if (!offset) setRefreshing(true);
     try {
       const r = await api<{ items: GalleryItem[]; total: number }>(`/api/gallery?kind=image&offset=${offset}&limit=${PAGE}`);
       setHist((h) => (offset ? [...(h || []), ...r.items.filter((x) => !(h || []).some((y) => y.id === x.id))] : r.items));
@@ -183,6 +189,8 @@ export function DrawStudio() {
     } catch (e) {
       toast((e as Error).message, "err");
       setHist((h) => h || []);
+    } finally {
+      if (!offset) setRefreshing(false);
     }
   }, []);
   useEffect(() => {
@@ -208,6 +216,9 @@ export function DrawStudio() {
     }
     if (uploading) return toast("参考图还在上传，稍等一下");
     startJob({ model: cur.model, channelId: cur.channelId, prompt: text, size: form.size, n: form.n, quality: form.quality, refs, key: fromKey });
+    // 手机上队列在面板下方看不见，按钮本身给一下确认反馈
+    setJustQueued(true);
+    setTimeout(() => setJustQueued(false), 1600);
   }, [cur, prompt, uploading, form, refs, fromKey]);
 
   // Ctrl/⌘ + Enter 生成
@@ -224,7 +235,7 @@ export function DrawStudio() {
 
   async function addFiles(files: File[]) {
     const imgs = files.filter((f) => f.type.startsWith("image/"));
-    if (!imgs.length) return;
+    if (!imgs.length) return toast("只能添加图片");
     const room = 4 - refs.length;
     if (room <= 0) return toast("最多 4 张参考图");
     setUploading((n) => n + Math.min(room, imgs.length));
@@ -360,7 +371,7 @@ export function DrawStudio() {
                 </div>
                 <textarea
                   ref={textRef}
-                  className="input min-h-36 resize-y text-[14px] leading-relaxed"
+                  className="input min-h-36 resize-y text-base leading-relaxed sm:text-sm"
                   rows={6}
                   value={prompt}
                   placeholder="描述你想要的画面：主体、场景、风格、光线、镜头…&#10;可以粘贴或拖进图片当参考图"
@@ -401,7 +412,7 @@ export function DrawStudio() {
                     <div key={u} className="relative h-16 w-16 overflow-hidden rounded-lg border border-rule">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={thumbOf(u, 256)} alt="参考图" className="h-full w-full object-cover" />
-                      <button className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-0.5 text-white" onClick={() => setRefs((r) => r.filter((x) => x !== u))} aria-label="移除参考图">
+                      <button className="absolute right-0.5 top-0.5 rounded-full bg-black/60 p-1 text-white" onClick={() => setRefs((r) => r.filter((x) => x !== u))} aria-label="移除参考图">
                         <X size={12} />
                       </button>
                     </div>
@@ -470,8 +481,14 @@ export function DrawStudio() {
               </div>
 
               <div className="sticky bottom-0 -mx-4 -mb-4 rounded-b-2xl border-t border-rule bg-card/95 px-4 pb-4 pt-3 backdrop-blur lg:static lg:rounded-none lg:mx-0 lg:mb-0 lg:border-0 lg:bg-transparent lg:p-0">
-                <button className="btn-primary w-full py-2.5 text-[15px]" onClick={generate} disabled={!cur || !ready} data-testid="draw-go">
-                  <Wand2 size={16} /> 生成{form.n > 1 ? ` ${form.n} 张` : ""}
+                <button
+                  className="btn-primary w-full py-2.5 text-[15px]"
+                  onClick={generate}
+                  disabled={!cur || !ready || !prompt.trim() || uploading > 0}
+                  data-testid="draw-go"
+                >
+                  {justQueued ? <Check size={16} /> : uploading > 0 ? <Loader2 size={16} className="animate-spin" /> : <Wand2 size={16} />}{" "}
+                  {justQueued ? "已加入队列" : uploading > 0 ? "参考图上传中…" : `生成${form.n > 1 ? ` ${form.n} 张` : ""}`}
                 </button>
                 <p className="mt-1.5 hidden text-center text-[11px] text-muted sm:block">Ctrl / ⌘ + Enter 生成 · 可以连续提交，排队并行出图</p>
               </div>
@@ -494,6 +511,8 @@ export function DrawStudio() {
               {active.map((j) => (
                 <div key={j.id} className={`card p-3 ${j.status === "error" ? "border-bad/40" : ""}`}>
                   <div className="flex items-center gap-2 text-xs">
+                    {/* 生成中她举着相机、失败时道歉，和对话里生图的状态一致 */}
+                    <IdolAvatar size={22} mood={j.status === "error" ? "error" : "imaging"} exact />
                     {j.status === "error" ? <AlertTriangle size={14} className="text-bad" /> : <Loader2 size={14} className="animate-spin text-acc" />}
                     <b className="truncate font-mono font-medium">{j.model}</b>
                     <span className="text-muted">
@@ -501,11 +520,11 @@ export function DrawStudio() {
                     </span>
                     <span className="ml-auto shrink-0 text-muted">{Math.round(((j.end || now) - j.start) / 1000)}s</span>
                     {j.status === "running" ? (
-                      <button className="rounded-md p-1 text-muted hover:bg-hover hover:text-bad" onClick={() => cancelJob(j.id)} title="停止" aria-label="停止">
+                      <button className="rounded-md p-1.5 text-muted hover:bg-hover hover:text-bad" onClick={() => cancelJob(j.id)} title="停止" aria-label="停止生成">
                         <Square size={12} fill="currentColor" />
                       </button>
                     ) : (
-                      <button className="rounded-md p-1 text-muted hover:bg-hover" onClick={() => dismissJob(j.id)} title="关闭" aria-label="关闭">
+                      <button className="rounded-md p-1.5 text-muted hover:bg-hover" onClick={() => dismissJob(j.id)} title="关闭" aria-label="关闭这条任务">
                         <X size={14} />
                       </button>
                     )}
@@ -570,8 +589,8 @@ export function DrawStudio() {
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-sm font-semibold">历史作品{total ? <span className="ml-1 font-normal text-muted">{total}</span> : null}</h2>
             <div className="flex items-center gap-2">
-              <button className="rounded-lg p-1 text-muted hover:bg-hover" onClick={() => void loadHist(0)} aria-label="刷新" title="刷新">
-                <RefreshCw size={14} />
+              <button className="rounded-lg p-1.5 text-muted hover:bg-hover disabled:opacity-50" onClick={() => void loadHist(0)} disabled={refreshing} aria-label="刷新历史作品" title="刷新">
+                <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
               </button>
               <Link href="/gallery" className="text-xs text-muted hover:text-ink">
                 去图库管理
@@ -585,16 +604,17 @@ export function DrawStudio() {
               ))}
             </div>
           ) : !histTiles.length ? (
-            <div className="card px-6 py-12 text-center text-sm text-muted">
-              {doneTiles.length ? "其余作品都在上面了" : "还没有作品。写一段描述试试，或者去提示词库挑一条现成的。"}
-              {!doneTiles.length && (
-                <div className="mt-3">
+            doneTiles.length ? (
+              <div className="card px-6 py-10 text-center text-sm text-muted">其余作品都在上面了</div>
+            ) : (
+              <div className="card">
+                <Empty text="还没有作品。写一段描述试试，或者去提示词库挑一条现成的。">
                   <Link href="/prompts" className="btn-ghost btn-sm">
                     <BookOpen size={14} /> 打开提示词库
                   </Link>
-                </div>
-              )}
-            </div>
+                </Empty>
+              </div>
+            )
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
@@ -638,8 +658,16 @@ export function DrawStudio() {
             </p>
             {view.job?.revisedPrompt && <p className="mt-1 text-xs text-muted">模型改写后的描述：{view.job.revisedPrompt}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className="btn-primary btn-sm" onClick={() => void download(view.url, `prism-${Date.now()}`)}>
-                <Download size={14} /> 保存
+              <button
+                className="btn-primary btn-sm"
+                disabled={downloading}
+                onClick={async () => {
+                  setDownloading(true);
+                  await download(view.url, `prism-${Date.now()}`);
+                  setDownloading(false);
+                }}
+              >
+                {downloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} {downloading ? "保存中…" : "保存"}
               </button>
               <button className="btn-ghost btn-sm" onClick={() => reuse(view)}>
                 <Palette size={14} /> 复用提示词

@@ -22,8 +22,8 @@ interface Body {
 function toInternal(msgs: ChatMsg[]): IMessage[] {
   const out: IMessage[] = [];
   for (const m of msgs) {
-    // alt：并排对比里没被选用的回答，不进入后续上下文
-    if (m.role === "notice" || m.mode === "image" || m.mode === "video" || m.error || m.pending || m.alt) continue;
+    // alt：并排对比里没被选用的回答；superseded：编辑重发 / 重新生成取代的旧分支。都不进入后续上下文
+    if (m.role === "notice" || m.mode === "image" || m.mode === "video" || m.error || m.pending || m.alt || m.superseded) continue;
     const parts: IPart[] = [];
     // 回答里生成的图不回传给上游（OpenAI 等不接受 assistant 消息里带图片，会直接 400）
     if (m.role !== "assistant") for (const url of m.images || []) parts.push({ type: "image", url });

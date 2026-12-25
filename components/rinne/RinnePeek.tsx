@@ -6,6 +6,7 @@ import { RinneFigure } from "./RinneFigure";
 import { useRinne } from "./RinneProvider";
 
 const OFF_KEY = "rinne-peek-off";
+const SESSION_OFF_KEY = "rinne-peek-session-off";
 const IDLE_MS = 45_000;
 const TIPS = [
   "输入 /图 加描述，可以直接生图。",
@@ -27,13 +28,14 @@ export function RinnePeek({ input, busy }: { input: string; busy: boolean }) {
   const [tip, setTip] = useState(0);
 
   useEffect(() => {
-    setOff(localStorage.getItem(OFF_KEY) === "1");
+    setOff(localStorage.getItem(OFF_KEY) === "1" || sessionStorage.getItem(SESSION_OFF_KEY) === "1");
   }, []);
 
   useEffect(() => {
     setVisible(false);
     if (off || !show || busy || input.trim()) return;
     const t = setTimeout(() => {
+      if (document.hidden) return; // 人不在页面前就不探头
       setTip((i) => (i + 1) % TIPS.length);
       setVisible(true);
     }, Number((globalThis as { __RINNE_PEEK_MS?: number }).__RINNE_PEEK_MS) || IDLE_MS);
@@ -46,7 +48,16 @@ export function RinnePeek({ input, busy }: { input: string; busy: boolean }) {
       <div className="rn-peek-tip">
         <div className="flex items-start gap-1.5">
           <span className="flex-1">{TIPS[tip]}</span>
-          <button className="-mr-1 -mt-1 shrink-0 rounded-md p-1.5 text-muted hover:text-ink" aria-label="关闭提示" onClick={() => setVisible(false)}>
+          <button
+            className="-mr-1 -mt-1 shrink-0 rounded-md p-1.5 text-muted hover:text-ink"
+            aria-label="关闭提示"
+            onClick={() => {
+              // 关掉就是本次会话都不再探头，不反复打扰
+              sessionStorage.setItem(SESSION_OFF_KEY, "1");
+              setOff(true);
+              setVisible(false);
+            }}
+          >
             <X size={13} />
           </button>
         </div>

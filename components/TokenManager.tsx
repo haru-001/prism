@@ -257,7 +257,7 @@ export default function TokenManager({ onDefaultChange }: { onDefaultChange?: (k
             </div>
             <div>
               <div className="label">能用的模型（一行一个，留空 = 不限；末尾加 * 匹配一系列，如 gpt-4o*）</div>
-              <textarea className="input min-h-20 font-mono text-sm" value={f.models} onChange={(e) => setF({ models: e.target.value })} placeholder="不限" />
+              <textarea className="input min-h-20 font-mono sm:text-sm" value={f.models} onChange={(e) => setF({ models: e.target.value })} placeholder="不限" />
               {modelIds.length > 0 && (
                 <div className="mt-1.5 flex max-h-24 flex-wrap gap-1 overflow-y-auto">
                   {modelIds.slice(0, 40).map((m) => {

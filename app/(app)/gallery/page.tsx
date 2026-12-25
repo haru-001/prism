@@ -147,9 +147,9 @@ export default function GalleryPage() {
             <button className={`btn-ghost btn-sm ${picking ? "chip-on" : ""}`} onClick={() => (picking ? endPick() : setPicking(true))} data-testid="gallery-pick">
               {picking ? <X size={14} /> : <CheckSquare size={14} />} {picking ? "取消" : "批量"}
             </button>
-            <label className="flex w-44 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5 sm:w-60">
-              <Search size={14} className="text-muted" />
-              <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索提示词" value={q} onChange={(e) => setQ(e.target.value)} />
+            <label className="flex w-36 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5 sm:w-60">
+              <Search size={14} className="shrink-0 text-muted" />
+              <input className="w-full bg-transparent text-base outline-none sm:text-sm placeholder:text-muted" placeholder="搜索提示词" aria-label="搜索提示词" value={q} onChange={(e) => setQ(e.target.value)} />
             </label>
             </div>
           ) : undefined

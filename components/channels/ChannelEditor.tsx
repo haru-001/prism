@@ -346,7 +346,7 @@ export function ChannelEditor({
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <label className="flex min-w-[160px] flex-1 items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5">
                   <Search size={14} className="text-muted" />
-                  <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="搜索模型…" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <input className="w-full bg-transparent text-base outline-none sm:text-sm placeholder:text-muted" placeholder="搜索模型…" value={q} onChange={(e) => setQ(e.target.value)} />
                 </label>
                 <button className="chip" onClick={() => setModels((m) => [...new Set([...m, ...filtered])])}>
                   全选{q ? "结果" : ""}

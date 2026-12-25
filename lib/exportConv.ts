@@ -28,9 +28,9 @@ export function conversationToMarkdown(c: Conversation, origin = ""): string {
       continue;
     }
     if (m.role === "user") {
-      out.push(`## 你${m.mode === "image" ? "（生图）" : m.mode === "video" ? "（视频）" : ""}`, "");
+      out.push(`## 你${m.mode === "image" ? "（生图）" : m.mode === "video" ? "（视频）" : ""}${m.superseded ? "（旧分支）" : m.edited ? "（已编辑）" : ""}`, "");
     } else {
-      const tag = m.group ? (m.alt ? "（并排回答）" : "（并排回答 · 已选用）") : "";
+      const tag = m.superseded ? "（旧分支）" : m.group ? (m.alt ? "（并排回答）" : "（并排回答 · 已选用）") : "";
       const via = [m.model, m.channel].filter(Boolean).join(" · ");
       out.push(`## ${via || "助手"}${tag}`, "");
     }
@@ -60,6 +60,8 @@ export function conversationToJSON(c: Conversation): string {
         o.group = m.group;
         o.chosen = !m.alt;
       }
+      if (m.superseded) o.superseded = true;
+      if (m.edited) o.edited = true;
       if (m.error) o.error = m.error;
       return o;
     });

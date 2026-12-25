@@ -132,9 +132,9 @@ export default function LogsPage() {
               {t}
             </button>
           ))}
-          <label className="ml-auto flex min-w-[180px] items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5">
-            <Search size={14} className="text-muted" />
-            <input className="w-full bg-transparent text-sm outline-none placeholder:text-muted" placeholder="按模型、渠道、令牌、报错搜索" value={q} onChange={(e) => setQ(e.target.value)} />
+          <label className="flex w-full items-center gap-2 rounded-xl border border-rule bg-card px-3 py-1.5 sm:ml-auto sm:w-72">
+            <Search size={14} className="shrink-0 text-muted" />
+            <input className="w-full bg-transparent text-base outline-none sm:text-sm placeholder:text-muted" placeholder="搜索模型、渠道、报错" aria-label="搜索日志" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
 

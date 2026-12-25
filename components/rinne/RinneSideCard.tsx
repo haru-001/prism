@@ -46,7 +46,8 @@ export function RinneSideCard({ status, dot, onClick }: { status: string; dot: s
   }, []);
 
   const noLine = dot === "bg-muted";
-  const mood: Mood = noLine ? "waiting" : today?.fails ? "error" : today?.requests ? "success" : "welcome";
+  // 有成功就不一直挂着出错脸；全失败才算出错
+  const mood: Mood = noLine ? "waiting" : today && today.fails > 0 && today.requests - today.fails <= 0 ? "error" : today && today.requests - today.fails > 0 ? "success" : "welcome";
 
   if (!show)
     return (

@@ -433,7 +433,7 @@ export function SxBrowser({
           <Search size={16} className="shrink-0 text-muted" />
           <input
             ref={searchRef}
-            className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted"
+            className="w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted sm:text-sm"
             placeholder="搜索标题、分类、风格，支持拼音首字母"
             value={q}
             onChange={(e) => setQ(e.target.value)}

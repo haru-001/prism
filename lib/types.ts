@@ -126,6 +126,19 @@ export interface ChatMsg {
   /** 并排对比：同一组回答的组号；alt=true 的回答不进入后续上下文 */
   group?: string;
   alt?: boolean;
+  /**
+   * 旧分支：编辑重发 / 重新生成时被取代的那一段消息。保留在对话里（界面上折叠成一块，
+   * 可以展开看、恢复或删除），但不进入后续上下文。branch 是它所属旧分支的 id。
+   */
+  superseded?: boolean;
+  branch?: string;
+  /**
+   * 本条是新分支起点时，指向可以和它互换的旧分支 id（恢复旧分支靠它找到分叉点）。
+   * 是个栈：嵌套分叉（编辑过又编辑、恢复过又恢复）时，内层分支的指针也留在这里，不丢。
+   */
+  replaces?: string[];
+  /** 编辑重发产生的用户消息 */
+  edited?: boolean;
   createdAt: number;
 }
 

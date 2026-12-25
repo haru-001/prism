@@ -59,19 +59,22 @@ async function download(url: string, fallbackName: string) {
   return res;
 }
 
-/** 完整备份（JSON，含图片）+ 服务端每周自动备份。挂在设置页「备份与恢复」分区里，加密备份下方。 */
-export default function FullBackupPanel() {
+/** 完整备份（JSON，含图片）+ 服务端每周自动备份。设置页「备份与恢复」的页签里，tab 决定显示哪一块；两块都不卸载，选好的文件不会因切页签丢掉。 */
+export default function FullBackupPanel({ tab }: { tab: "full" | "server" }) {
   const [info, setInfo] = useState<ServerInfo | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
+  const [loadErr, setLoadErr] = useState(false);
   const [progress, setProgress] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
     try {
       setInfo(await api<ServerInfo>("/api/backup/server"));
+      setLoadErr(false);
     } catch {
-      /* 列表加载失败不打扰，操作时再报错 */
+      // 加载失败要说出来，不然下面显示的是默认数字，看着像真的
+      setLoadErr(true);
     }
   }, []);
   useEffect(() => {
@@ -95,6 +98,7 @@ export default function FullBackupPanel() {
   async function onFile(f: File | undefined) {
     setPicked(null);
     if (!f) return;
+    if (fileRef.current) fileRef.current.value = ""; // 同一个文件也能重新选
     const maxMB = info?.maxMB || 128;
     if (f.size > maxMB * 1024 * 1024) return toast(`备份文件超过上限 ${maxMB}MB`, "err");
     try {
@@ -171,19 +175,17 @@ export default function FullBackupPanel() {
 
   const c = picked?.counts;
   return (
-    <div className="space-y-5" data-testid="full-backup-panel">
-      <div>
+    <div data-testid="full-backup-panel">
+      <div className={tab === "full" ? "" : "hidden"}>
         <div className="label">完整备份（JSON）</div>
-        <p className="text-xs leading-relaxed text-muted">
-          含全部数据：渠道、对话、设置、令牌、图库与图片、日志、用量。图片以 base64 打包，文件上限 {info?.maxMB ?? 128}MB，超出时优先保留较新的图片并会提示。导入是整份覆盖恢复。
-        </p>
+        <p className="text-xs leading-relaxed text-muted">含全部数据与图片，导入是整份覆盖。文件上限 {info?.maxMB ?? 128}MB，超出时优先保留较新的图片。</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn-primary" onClick={() => void doExport()} disabled={!!busy}>
             {busy === "export" ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />} 导出完整备份
           </button>
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
-          <button className="btn-ghost" onClick={() => fileRef.current?.click()} disabled={!!busy}>
-            <FileUp size={14} /> {picked ? picked.name : "选择备份文件导入"}
+          <button className="btn-ghost max-w-full" onClick={() => fileRef.current?.click()} disabled={!!busy} title={picked?.name}>
+            <FileUp size={14} className="shrink-0" /> <span className="truncate">{picked ? picked.name : "选择备份文件导入"}</span>
           </button>
         </div>
         {picked && (
@@ -206,12 +208,23 @@ export default function FullBackupPanel() {
         )}
       </div>
 
-      <div className="border-t border-rule pt-4">
+      <div className={tab === "server" ? "" : "hidden"}>
         <div className="label">服务端备份</div>
         <p className="text-xs leading-relaxed text-muted">
-          每 {info?.intervalDays ?? 7} 天自动备份一份到服务端，保留最近 {info?.keep ?? 4} 份。
-          {info?.lastAt ? `上次：${fmtTime(info.lastAt)}。` : "还没有服务端备份。"}
-          {info?.nextDueAt ? `下次预计：${fmtTime(info.nextDueAt)}。` : ""}
+          {loadErr && !info ? (
+            <>
+              服务端备份列表没加载出来。{" "}
+              <button className="font-semibold text-acc-ink hover:underline" onClick={() => void load()}>
+                重试
+              </button>
+            </>
+          ) : (
+            <>
+              每 {info?.intervalDays ?? 7} 天自动备份一份到服务端，保留最近 {info?.keep ?? 4} 份。
+              {info?.lastAt ? `上次：${fmtTime(info.lastAt)}。` : "还没有服务端备份。"}
+              {info?.nextDueAt ? `下次预计：${fmtTime(info.nextDueAt)}。` : ""}
+            </>
+          )}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={() => void doManual()} disabled={!!busy}>
@@ -231,11 +244,18 @@ export default function FullBackupPanel() {
                   <button
                     className="btn-ghost btn-sm"
                     disabled={!!busy}
-                    onClick={() =>
-                      void download(`/api/backup/server/${b.id}`, "prism-full-backup.json").catch((e) => toast((e as Error).message, "err"))
-                    }
+                    onClick={async () => {
+                      setBusy("download:" + b.id);
+                      try {
+                        await download(`/api/backup/server/${b.id}`, "prism-full-backup.json");
+                      } catch (e) {
+                        toast((e as Error).message, "err");
+                      } finally {
+                        setBusy(null);
+                      }
+                    }}
                   >
-                    <Download size={13} /> 下载
+                    {busy === "download:" + b.id ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />} 下载
                   </button>
                   <button className="btn-ghost btn-sm" disabled={!!busy} onClick={() => void doServerRestore(b)}>
                     {busy === "restore:" + b.id ? <Loader2 size={13} className="animate-spin" /> : <ArchiveRestore size={13} />} 恢复

@@ -204,8 +204,9 @@
 @media (max-width: 560px) {
   .rn-fig.rn-toast-fig { --H: 84px; max-width: 84px; }
   .rn-fig.rn-bar-fig { --H: 64px; }
-  .rn-fig.rn-chat-fig { --H: 124px; }
-  .rn-inl > .rn-fig { max-width: 34vw; }
+  /* 手机上对话小场景的人物再收一档：124px 时错误/思考卡片被挤到只剩半屏宽，文字一行几个字 */
+  .rn-fig.rn-chat-fig { --H: 108px; }
+  .rn-inl > .rn-fig { max-width: 30vw; }
 }
 
 /* 思考时接在她平板上的进度条 */

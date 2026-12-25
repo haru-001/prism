@@ -17,7 +17,7 @@ export function ProviderLogo({ type, size = 32, dim }: { type: ChannelType; size
 }
 
 /** 供应商卡片：OpenAI / Claude / Gemini / OpenAI 兼容，Azure 收在「更多」里 */
-export function ProviderCards({ value, onChange }: { value: ChannelType; onChange: (t: ChannelType) => void }) {
+export function ProviderCards({ value, onChange, disabled }: { value: ChannelType; onChange: (t: ChannelType) => void; disabled?: boolean }) {
   const [more, setMore] = useState(value === "azure");
   const list = CHANNEL_TYPES.filter((t) => more || t.type !== "azure");
   return (
@@ -29,8 +29,10 @@ export function ProviderCards({ value, onChange }: { value: ChannelType; onChang
             <button
               key={t.type}
               type="button"
+              disabled={disabled}
+              aria-pressed={on}
               onClick={() => onChange(t.type)}
-              className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
+              className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
                 on ? "border-acc bg-soft ring-2 ring-acc/20" : "border-rule bg-card hover:bg-hover"
               }`}
             >
@@ -44,7 +46,7 @@ export function ProviderCards({ value, onChange }: { value: ChannelType; onChang
         })}
       </div>
       {!more && (
-        <button type="button" className="mt-2 text-xs text-muted hover:text-ink" onClick={() => setMore(true)}>
+        <button type="button" disabled={disabled} className="mt-2 text-xs text-muted hover:text-ink disabled:opacity-60" onClick={() => setMore(true)}>
           用 Azure OpenAI？展开更多
         </button>
       )}

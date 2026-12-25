@@ -8,7 +8,7 @@ import { useRinne } from "@/components/rinne/RinneProvider";
 import { preloadFigure } from "@/lib/client/rinne-load";
 import { rinneLine, videoErrorScene } from "@/lib/rinne-lines";
 import type { VideoTaskView } from "@/lib/video";
-import { Check, Code2, Download, Eye, FileDown, HeartPulse, Menu, Palette, ScrollText } from "lucide-react";
+import { ArrowDown, Check, ChevronDown, Clock3, Code2, Download, Eye, FileDown, GitBranch, HeartPulse, Menu, Palette, PencilLine, RotateCcw, ScrollText, Trash2, X } from "lucide-react";
 import type { ChatMsg, Conversation, ModelGroup, Preset } from "@/lib/types";
 import { api, readEvents, uid, notifyDbDown } from "@/lib/client/api";
 import { fetchConv, peekConv, putConv, takeInitial } from "@/lib/client/convCache";
@@ -46,6 +46,43 @@ function Num({ n }: { n: number }) {
   return <span className="num shadow">{n}</span>;
 }
 
+/**
+ * 一次待执行的发送（对话 / 生图）。生成中再发的内容先排进队列，当前生成完依次执行；
+ * 模型、系统提示词、温度、生图参数都在按下发送时定格，排队期间改设置不影响已排队的。
+ * 视频是异步任务（提交后服务端生成），不进队列、直接提交。
+ */
+interface SendJob {
+  id: string;
+  kind: "chat" | "image";
+  conv: { id: string; t: string };
+  /** 队列里显示的预览文本 */
+  label: string;
+  /** 要追加的用户消息（重新生成时没有） */
+  user?: ChatMsg;
+  /** 执行时把当前消息列表变成生成用的基底（编辑重发 / 重新生成靠它把旧段标成旧分支） */
+  prepare?: (list: ChatMsg[]) => ChatMsg[];
+  models?: Picked[];
+  imageModel?: Picked;
+  imageOpts?: ImageOpts;
+  prompt?: string;
+  /** 新分支起点指向的旧分支 id（编辑重发 / 重新生成时） */
+  replaces?: string;
+  system: string;
+  temperature: number;
+}
+
+/** 把 from 起还没被取代的消息标成旧分支（保留、不进上下文）；已经是旧分支的保持原样，嵌套分叉不互相覆盖 */
+function supersedeFrom(list: ChatMsg[], from: number, branchId: string): { list: ChatMsg[]; count: number } {
+  let count = 0;
+  const out = list.map((m, i) => {
+    if (i < from || m.superseded) return m;
+    count++;
+    // replaces 保留：这条如果本身是内层分叉的起点，恢复回来后还能再恢复内层分支
+    return { ...m, superseded: true, branch: branchId };
+  });
+  return { list: out, count };
+}
+
 export function ChatView({ id: initialId, initial }: { id?: string; initial?: Promise<Conversation | null> }) {
   const app = useApp();
   const { catalog, settings, ready, seen, markTip, name, channels } = app;
@@ -73,6 +110,12 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
   /** 并排对比：主模型之外再挑的模型 */
   const [compare, setCompare] = useState<Picked[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
+  /** 用户往上翻了（新内容在下面）：显示「回到底部」 */
+  const [showJump, setShowJump] = useState(false);
+  /** 发送队列：生成中发出的对话 / 生图先排在这里，依次执行 */
+  const [queue, setQueue] = useState<SendJob[]>([]);
+  /** 展开着的旧分支 */
+  const [branchOpen, setBranchOpen] = useState<Record<string, boolean>>({});
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -80,7 +123,24 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const msgsRef = useRef<ChatMsg[]>([]);
-  msgsRef.current = messages;
+  const queueRef = useRef<SendJob[]>([]);
+  /** 有一轮生成正在跑（streaming 的同步版，队列调度靠它，避免闭包里拿到旧值） */
+  const busyRef = useRef(false);
+  /** 保存串行化：队列连续执行时，上一轮的保存没落地之前不发下一轮的，免得旧的覆盖新的 */
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  /** 保存时要用的最新设置（异步完成时闭包里的可能是旧的） */
+  const metaRef = useRef({ chatModel, system, temperature, createdAt });
+  metaRef.current = { chatModel, system, temperature, createdAt };
+
+  /** 消息列表的唯一入口：ref 同步更新，队列下一轮立刻能拿到上一轮的完整结果，不等渲染 */
+  function updateMessages(fn: (list: ChatMsg[]) => ChatMsg[]) {
+    msgsRef.current = fn(msgsRef.current);
+    setMessages(msgsRef.current);
+  }
+  function updateQueue(next: SendJob[]) {
+    queueRef.current = next;
+    setQueue(next);
+  }
   /** 正在轮询的视频任务：消息 id → 定时器；组件卸载时全部停掉（服务端照常生成，回来时接着查） */
   const pollsRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const aliveRef = useRef(true);
@@ -115,7 +175,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
           m.mode === "video" && m.pending && !m.task?.id ? { ...m, pending: false, error: { title: "提交中断", message: "页面在提交时被刷新或关闭了，这次没有交出去。可以点重试。", kind: "bad" } } : m,
         ),
       };
-      setMessages(c.messages);
+      updateMessages(() => c.messages);
       setTitle(c.title);
       setCreatedAt(c.createdAt);
       setSystem(c.system || "");
@@ -223,34 +283,36 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
   const showIntro = ready && loaded && !messages.length && hasModels && !seen("chat-intro");
 
   // ===== 保存对话 =====
-  const save = useCallback(
-    async (msgs: ChatMsg[], id: string, t: string) => {
-      const conv: Conversation = {
-        id,
-        title: t,
-        hasImage: msgs.some((m) => m.mode === "image" || m.mode === "video"),
-        model: chatModel?.model,
-        system: system || undefined,
-        temperature,
-        // 还在生成的视频也存下来（带着任务 id），刷新或换设备打开时能接着查进度
-        messages: msgs.filter((m) => !m.pending || (m.mode === "video" && !!m.task?.id)),
-        createdAt,
-        updatedAt: Date.now(),
-      };
-      // 先更新左栏和本页缓存（乐观更新），再写服务端
-      putConv(conv);
-      app.setConversations((list) => {
-        const meta = { id, title: t, hasImage: conv.hasImage, model: conv.model, createdAt, updatedAt: conv.updatedAt };
-        return [meta, ...list.filter((c) => c.id !== id)];
-      });
-      try {
-        await api(`/api/conversations/${id}`, { method: "PUT", body: conv });
-      } catch (e) {
-        toast("对话保存失败：" + (e as Error).message, "err");
-      }
-    },
-    [chatModel, system, temperature, createdAt, app],
-  );
+  function save(msgs: ChatMsg[], id: string, t: string) {
+    const meta = metaRef.current;
+    const conv: Conversation = {
+      id,
+      title: t,
+      hasImage: msgs.some((m) => m.mode === "image" || m.mode === "video"),
+      model: meta.chatModel?.model,
+      system: meta.system || undefined,
+      temperature: meta.temperature,
+      // 还在生成的视频也存下来（带着任务 id），刷新或换设备打开时能接着查进度；
+      // 旧分支（superseded）照常存，刷新后还在
+      messages: msgs.filter((m) => !m.pending || (m.mode === "video" && !!m.task?.id)),
+      createdAt: meta.createdAt,
+      updatedAt: Date.now(),
+    };
+    // 先更新左栏和本页缓存（乐观更新），再写服务端
+    putConv(conv);
+    app.setConversations((list) => {
+      const m = { id, title: t, hasImage: conv.hasImage, model: conv.model, createdAt: meta.createdAt, updatedAt: conv.updatedAt };
+      return [m, ...list.filter((c) => c.id !== id)];
+    });
+    // 写服务端串行排队：队列里连续几轮完成时，保存按完成顺序落地，不互相覆盖
+    const put = (): Promise<void> =>
+      api(`/api/conversations/${id}`, { method: "PUT", body: conv }).then(
+        () => undefined,
+        (e) => toast("对话保存失败：" + (e as Error).message, "err"),
+      );
+    saveChainRef.current = saveChainRef.current.then(put, put);
+    return saveChainRef.current;
+  }
 
   function ensureConv(firstText: string) {
     let id = convId;
@@ -268,18 +330,18 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
   }
 
   function patch(id: string, p: Partial<ChatMsg> | ((m: ChatMsg) => Partial<ChatMsg>)) {
-    setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...(typeof p === "function" ? p(m) : p) } : m)));
+    updateMessages((list) => list.map((m) => (m.id === id ? { ...m, ...(typeof p === "function" ? p(m) : p) } : m)));
   }
 
   // ===== 对话 =====
   /**
-   * 发一轮对话。models 不传时：当前模型 + 并排选中的模型。
+   * 发一轮对话（由队列调度调用，streaming 状态和保存都在调度里统一处理）。
    * 多个模型时各自独立流式输出，同一组回答带同一个 group；第一个默认「选用」，其余 alt=true（不进后续上下文）。
+   * history 是生成用的基底（含这轮的用户消息、含旧分支，服务端会把旧分支排除出上下文）。
    */
-  async function runChat(history: ChatMsg[], conv: { id: string; t: string }, models?: Picked[]) {
-    if (!chatModel) return toast(copy.chat.noModel, "err");
+  async function runChat(job: SendJob, history: ChatMsg[]) {
     const same = (a: Picked, b: Picked) => a.model === b.model && (a.channelId || "") === (b.channelId || "");
-    const list = (models || [chatModel, ...compare]).filter((x, i, arr) => arr.findIndex((y) => same(x, y)) === i).slice(0, 4);
+    const list = (job.models || []).filter((x, i, arr) => arr.findIndex((y) => same(x, y)) === i).slice(0, 4);
     const group = list.length > 1 ? uid() : undefined;
     const assistants: ChatMsg[] = list.map((pk, i) => ({
       id: uid(),
@@ -290,22 +352,16 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       pending: true,
       createdAt: Date.now(),
       ...(group ? { group, alt: i > 0 } : {}),
+      // 重新生成：第一条回答是新分支起点（编辑重发时起点是那条用户消息，不用标在这里）
+      ...(job.replaces && !job.user && i === 0 ? { replaces: [job.replaces] } : {}),
     }));
-    setMessages([...history, ...assistants]);
-    setStreaming(true);
-    stickRef.current = true;
+    updateMessages(() => [...history, ...assistants]);
     const ac = new AbortController();
     abortRef.current = ac;
-    try {
-      await Promise.all(assistants.map((a, i) => streamOne(a.id, list[i], history, ac.signal, group)));
-    } finally {
-      setStreaming(false);
-      abortRef.current = null;
-      setTimeout(() => void save(msgsRef.current, conv.id, conv.t), 0);
-    }
+    await Promise.all(assistants.map((a, i) => streamOne(a.id, list[i], history, ac.signal, group, job)));
   }
 
-  async function streamOne(aid: string, pk: Picked, history: ChatMsg[], signal: AbortSignal, group?: string) {
+  async function streamOne(aid: string, pk: Picked, history: ChatMsg[], signal: AbortSignal, group: string | undefined, job: SendJob) {
     let text = "";
     let reasoning = "";
     const images: string[] = [];
@@ -320,7 +376,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: pk.model, channelId: pk.channelId, messages: history, system, temperature }),
+        body: JSON.stringify({ model: pk.model, channelId: pk.channelId, messages: history, system: job.system, temperature: job.temperature }),
         signal,
       });
       if (!res.ok) {
@@ -342,7 +398,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
           dirty = true;
         } else if (ev === "notice") {
           const n: ChatMsg = { id: uid(), role: "notice", text: d.text as string, createdAt: Date.now() };
-          setMessages((list) => {
+          updateMessages((list) => {
             // 并排时把提示放在整组前面，不打断并排
             const i = group ? list.findIndex((m) => m.group === group) : list.findIndex((m) => m.id === aid);
             return i < 0 ? [...list, n] : [...list.slice(0, i), n, ...list.slice(i)];
@@ -365,9 +421,9 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
 
   /** 并排回答里选一个作为后续上下文 */
   function choose(group: string, id: string) {
-    if (streaming) return;
-    const next = msgsRef.current.map((m) => (m.group === group ? { ...m, alt: m.id !== id } : m));
-    setMessages(next);
+    if (busyRef.current || queueRef.current.length) return;
+    const next = msgsRef.current.map((m) => (m.group === group && !m.superseded ? { ...m, alt: m.id !== id } : m));
+    updateMessages(() => next);
     void save(next, convId, title);
   }
 
@@ -378,9 +434,10 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
   }
 
   // ===== 生图 =====
-  async function runImage(prompt: string, opts: ImageOpts, history: ChatMsg[], conv: { id: string; t: string }) {
-    const picked = imageModel || firstModel(catalog, true, settings.defaultImageModel);
-    if (!picked) return toast("还没有可用的生图模型，去渠道页启用一个吧", "err");
+  async function runImage(job: SendJob, history: ChatMsg[]) {
+    const picked = job.imageModel!;
+    const prompt = job.prompt || "";
+    const opts = job.imageOpts!;
     if (!seen("first-image")) setFirstImageTip(true);
     const aid = uid();
     const assistant: ChatMsg = {
@@ -392,10 +449,9 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       pending: true,
       imageMeta: { prompt, size: opts.size, n: opts.n, quality: opts.quality || undefined, refs: opts.refs },
       createdAt: Date.now(),
+      ...(job.replaces && !job.user ? { replaces: [job.replaces] } : {}),
     };
-    setMessages([...history, assistant]);
-    setStreaming(true);
-    stickRef.current = true;
+    updateMessages(() => [...history, assistant]);
     const ac = new AbortController();
     abortRef.current = ac;
     try {
@@ -407,11 +463,11 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
         revisedPrompt?: string;
         error?: ChatMsg["error"];
       }>("/api/images", {
-        body: { model: picked.model, channelId: picked.channelId, prompt, size: opts.size, n: opts.n, quality: opts.quality || undefined, refs: opts.refs, convId: conv.id },
+        body: { model: picked.model, channelId: picked.channelId, prompt, size: opts.size, n: opts.n, quality: opts.quality || undefined, refs: opts.refs, convId: job.conv.id },
         signal: ac.signal,
       });
       const notices: ChatMsg[] = (r.notices || []).map((n) => ({ id: uid(), role: "notice", text: n.text, createdAt: Date.now() }));
-      setMessages((list) => {
+      updateMessages((list) => {
         const result = { images: r.images, channel: r.channel, latencyMs: r.latencyMs, error: r.error, text: r.revisedPrompt || "" };
         const i = list.findIndex((m) => m.id === aid);
         // 生成期间这条占位消息可能已经不在列表里（比如对话被清空、消息被删）。
@@ -424,9 +480,6 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       else patch(aid, { error: { title: copy.chat.stopped, message: "上游可能仍在生成，但结果不会保存。" } });
     } finally {
       patch(aid, { pending: false });
-      setStreaming(false);
-      abortRef.current = null;
-      setTimeout(() => void save(msgsRef.current, conv.id, conv.t), 0);
     }
   }
 
@@ -489,16 +542,13 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       polls.delete(aid);
       if (tp.state === "done") toast(rinneLine(rinneOutfit, "videoDone", new Date(), 1), "ok");
       else toast(rinneLine(rinneOutfit, videoErrorScene(t?.error?.kind), new Date(), 1), "err");
-      void save(
-        msgsRef.current.map((m) => (m.id === aid ? { ...m, ...tp.p } : m)),
-        conv.id,
-        conv.t,
-      );
+      void save(msgsRef.current, conv.id, conv.t);
     };
     polls.set(aid, setTimeout(tick, 1500));
   }
 
-  async function runVideo(prompt: string, opts: VideoOpts, history: ChatMsg[], conv: { id: string; t: string }) {
+  /** 视频直接提交（不进发送队列）：user 有值时先把用户消息和占位一起追加到当前列表末尾 */
+  async function runVideo(prompt: string, opts: VideoOpts, conv: { id: string; t: string }, user?: ChatMsg) {
     const sel = resolveService(opts, videoCfg);
     const need = opts.mode === "t2v" ? 0 : opts.mode === "i2v" ? 1 : 2;
     const images = opts.images.slice(0, need).filter((x): x is string => !!x);
@@ -523,23 +573,19 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       task: { id: "", startedAt: Date.now(), eta: 60, status: "queued", phase: "queue" },
       createdAt: Date.now(),
     };
-    setMessages([...history, assistant]);
+    updateMessages((list) => [...list, ...(user ? [user] : []), assistant]);
     stickRef.current = true;
     try {
       const r = await api<{ task: VideoTaskView }>("/api/video", { body: { ...meta, images, convId: conv.id, msgId: aid } });
       const { state, p } = taskPatch(r.task);
       patch(aid, p);
-      // 立刻存一次（带着任务 id）：这时 React 可能还没重新渲染，所以直接把这次的改动拼进去，不等 msgsRef 更新
-      void save(
-        msgsRef.current.map((m) => (m.id === aid ? { ...m, ...p } : m)),
-        conv.id,
-        conv.t,
-      );
+      // 立刻存一次（带着任务 id），刷新后能接着查进度
+      void save(msgsRef.current, conv.id, conv.t);
       if (state === "pending") pollVideo(aid, r.task.id, conv);
       else if (state === "failed") toast(rinneLine(rinneOutfit, videoErrorScene(r.task.error?.kind), new Date(), 1), "err");
     } catch (e) {
       patch(aid, { pending: false, task: undefined, error: { title: "提交失败", message: (e as Error).message, kind: "bad" } });
-      setTimeout(() => void save(msgsRef.current, conv.id, conv.t), 0);
+      void save(msgsRef.current, conv.id, conv.t);
     }
   }
 
@@ -550,7 +596,6 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
     void runVideo(
       v.prompt,
       { mode: v.mode, service, duration: v.duration || 3, aspect: v.aspect || "16:9", images: [v.images?.[0] || null, v.images?.[1] || null] },
-      msgsRef.current,
       { id: convId, t: title },
     );
   }
@@ -562,9 +607,55 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
     textRef.current?.focus();
   }
 
+  // ===== 发送队列 =====
+  /** 入队并尝试调度：没在生成就立刻执行，生成中就排队等当前完成 */
+  function enqueue(job: SendJob) {
+    updateQueue([...queueRef.current, job]);
+    stickRef.current = true;
+    void pump();
+  }
+
+  async function pump() {
+    if (busyRef.current) return;
+    const job = queueRef.current[0];
+    if (!job) return;
+    updateQueue(queueRef.current.slice(1));
+    busyRef.current = true;
+    setStreaming(true);
+    stickRef.current = true;
+    try {
+      const base = job.prepare ? job.prepare(msgsRef.current) : [...msgsRef.current, ...(job.user ? [job.user] : [])];
+      if (job.kind === "chat") await runChat(job, base);
+      else await runImage(job, base);
+    } finally {
+      busyRef.current = false;
+      setStreaming(false);
+      abortRef.current = null;
+      void save(msgsRef.current, job.conv.id, job.conv.t);
+      // 页面已经切走就不接着发排队的了（当前这轮照常完成并保存，和以前一致）
+      if (aliveRef.current) void pump();
+      else updateQueue([]);
+    }
+  }
+
+  function cancelQueued(id: string) {
+    updateQueue(queueRef.current.filter((j) => j.id !== id));
+  }
+
+  /** 把排队中的一条取回输入框改（改完再发会重新排到队尾） */
+  function pullBack(job: SendJob) {
+    if (input.trim() || attachments.length || imageOpts.refs.length) return toast("输入框里还有内容，先发掉或清空再取回");
+    cancelQueued(job.id);
+    setMode(job.kind);
+    setInput(job.label);
+    if (job.kind === "image") setImageOpts(job.imageOpts || { size: "1024x1024", n: 1, quality: "", refs: [] });
+    else setAttachments(job.user?.images || []);
+    setTimeout(() => textRef.current?.focus(), 0);
+  }
+
   // ===== 发送 =====
   function send(override?: { text?: string; mode?: "chat" | "image" }) {
-    if (streaming) return;
+    if (!loaded) return toast("对话还在加载，稍等一下");
     // 发出去之前先把接下来要用的半身像（思考、出错、生图）下载解码好，切换时不会空一下
     for (const m of ["thinking", "error", "imaging", ...(mode === "video" ? (["waiting", "success"] as const) : [])] as const) void preloadFigure(rinneOutfit, m, "chat").catch(() => {});
     let text = (override?.text ?? input).trim();
@@ -580,54 +671,184 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       m = "image";
       if (!text) return toast("请在 /图 后面写上画面描述");
     }
-    if (showIntro) markTip("chat-intro");
-    const conv = ensureConv(text || "视频");
-    const base = msgsRef.current;
+    if (m !== "video" && queueRef.current.length >= 20) return toast("队列已满（20 条），等前面发完或取消几条再发");
     if (m === "video") {
+      // 视频是异步任务：生成中也能直接提交，不排队
       const opts = { ...videoOpts, images: [...videoOpts.images] };
       const need = opts.mode === "t2v" ? 0 : opts.mode === "i2v" ? 1 : 2;
       if (opts.images.slice(0, need).filter(Boolean).length < need) return toast(need === 2 ? "首尾帧要放两张图" : "图生视频要先放一张图");
+      if (showIntro) markTip("chat-intro");
+      const conv = ensureConv(text || "视频");
       const label = opts.mode === "t2v" ? "" : opts.mode === "i2v" ? "（图生视频）" : "（首尾帧）";
       const imgs = opts.images.slice(0, need).filter((x): x is string => !!x);
       const user: ChatMsg = { id: uid(), role: "user", text: text || `让画面动起来${label}`, mode: "video", images: imgs.length ? imgs : undefined, createdAt: Date.now() };
       setInput("");
       setVideoOpts((o) => ({ ...o, images: [null, null] }));
-      void runVideo(text, opts, [...base, user], conv);
+      void runVideo(text, opts, conv, user);
     } else if (m === "image") {
-      const opts = { ...imageOpts };
+      const picked = imageModel || firstModel(catalog, true, settings.defaultImageModel);
+      if (!picked) return toast("还没有可用的生图模型，去渠道页启用一个吧", "err");
+      if (showIntro) markTip("chat-intro");
+      const conv = ensureConv(text);
+      const opts = { ...imageOpts, refs: [...imageOpts.refs] };
       const user: ChatMsg = { id: uid(), role: "user", text, mode: "image", images: opts.refs.length ? opts.refs : undefined, createdAt: Date.now() };
       setInput("");
       setImageOpts((o) => ({ ...o, refs: [] }));
-      void runImage(text, opts, [...base, user], conv);
+      enqueue({ id: uid(), kind: "image", conv, label: text, user, prompt: text, imageModel: picked, imageOpts: opts, system, temperature });
     } else {
-      const user: ChatMsg = { id: uid(), role: "user", text, mode: "chat", images: attachments.length ? attachments : undefined, createdAt: Date.now() };
+      if (!chatModel) return toast(copy.chat.noModel, "err");
+      if (showIntro) markTip("chat-intro");
+      const conv = ensureConv(text);
+      const user: ChatMsg = { id: uid(), role: "user", text, mode: "chat", images: attachments.length ? [...attachments] : undefined, createdAt: Date.now() };
       setInput("");
       setAttachments([]);
-      void runChat([...base, user], conv);
+      enqueue({ id: uid(), kind: "chat", conv, label: text, user, models: [chatModel, ...compare], system, temperature });
     }
   }
 
+  /**
+   * 重新生成最后一轮回答：旧回答不删，标成旧分支折叠保留（以前是直接截断丢掉）。
+   * 上一轮是并排回答时用同一组模型重来，否则只用当前模型。
+   */
   function regenerate() {
+    if (busyRef.current || queueRef.current.length) return;
     const list = msgsRef.current;
     let i = list.length - 1;
-    while (i >= 0 && list[i].role !== "user") i--;
-    if (i < 0) return;
-    // 上一轮是并排回答：用同一组模型重来；否则只用当前模型
-    const last = list.slice(i + 1).filter((m) => m.role === "assistant");
-    const models: Picked[] | undefined =
-      last.length > 1 && last[0].group ? last.map((m) => ({ model: m.model || "" })).filter((x) => x.model) : chatModel ? [chatModel] : undefined;
-    void runChat(list.slice(0, i + 1), { id: convId, t: title }, models);
+    while (i >= 0 && (list[i].role !== "user" || list[i].superseded)) i--;
+    if (i < 0 || (list[i].mode && list[i].mode !== "chat")) return;
+    const last = list.slice(i + 1).filter((m) => m.role === "assistant" && !m.superseded);
+    const models: Picked[] =
+      last.length > 1 && last[0].group ? last.map((m) => ({ model: m.model || "" })).filter((x) => x.model) : chatModel ? [chatModel] : [];
+    if (!models.length) return toast(copy.chat.noModel, "err");
+    const branchId = uid();
+    enqueue({
+      id: uid(),
+      kind: "chat",
+      conv: { id: convId, t: title },
+      label: list[i].text,
+      models,
+      replaces: branchId,
+      prepare: (l) => supersedeFrom(l, i + 1, branchId).list,
+      system,
+      temperature,
+    });
   }
 
   function regenImage(m: ChatMsg) {
-    if (!m.imageMeta || streaming) return;
+    if (!m.imageMeta || busyRef.current || queueRef.current.length) return;
+    const picked = imageModel || firstModel(catalog, true, settings.defaultImageModel);
+    if (!picked) return toast("还没有可用的生图模型，去渠道页启用一个吧", "err");
     const meta = m.imageMeta;
-    void runImage(
-      meta.prompt,
-      { size: meta.size || "1024x1024", n: meta.n || 1, quality: (meta.quality as ImageOpts["quality"]) || "", refs: meta.refs || [] },
-      msgsRef.current,
-      { id: convId, t: title },
-    );
+    enqueue({
+      id: uid(),
+      kind: "image",
+      conv: { id: convId, t: title },
+      label: meta.prompt,
+      prompt: meta.prompt,
+      imageModel: picked,
+      imageOpts: { size: meta.size || "1024x1024", n: meta.n || 1, quality: (meta.quality as ImageOpts["quality"]) || "", refs: meta.refs || [] },
+      system,
+      temperature,
+    });
+  }
+
+  // ===== 编辑重发 / 旧分支 =====
+  /**
+   * 编辑一条用户消息并重发：从这条起的现有内容标成旧分支（折叠保留、不进上下文、可恢复），
+   * 编辑后的消息作为新分支起点追加在末尾重新生成。不截断、不丢数据，和现有线性消息数组最契合。
+   */
+  function editMessage(m: ChatMsg, text: string) {
+    if (busyRef.current || queueRef.current.length) return toast("生成中不能编辑，等当前完成、队列清空后再试");
+    const list = msgsRef.current;
+    const i = list.findIndex((x) => x.id === m.id);
+    if (i < 0 || m.superseded) return;
+    const branchId = uid();
+    const edited: ChatMsg = {
+      id: uid(),
+      role: "user",
+      text,
+      mode: m.mode || "chat",
+      images: m.images?.length ? [...m.images] : undefined,
+      edited: true,
+      replaces: [branchId],
+      createdAt: Date.now(),
+    };
+    const prepare = (l: ChatMsg[]) => [...supersedeFrom(l, i, branchId).list, edited];
+    const conv = { id: convId, t: title };
+    if (m.mode === "image") {
+      const picked = imageModel || firstModel(catalog, true, settings.defaultImageModel);
+      if (!picked) return toast("还没有可用的生图模型，去渠道页启用一个吧", "err");
+      // 沿用原来那次生图的参数（尺寸 / 张数 / 质量），参考图就是这条消息带的图
+      const prev = list.slice(i + 1).find((x) => x.role === "assistant" && !x.superseded)?.imageMeta;
+      enqueue({
+        id: uid(),
+        kind: "image",
+        conv,
+        label: text,
+        user: edited,
+        prepare,
+        prompt: text,
+        imageModel: picked,
+        imageOpts: { size: prev?.size || imageOpts.size, n: prev?.n || imageOpts.n, quality: (prev?.quality as ImageOpts["quality"]) || imageOpts.quality, refs: m.images || [] },
+        replaces: branchId,
+        system,
+        temperature,
+      });
+    } else if (m.mode === "video") {
+      // 沿用原来那次视频的参数；旧段先标好、编辑后的消息先落位，再提交新任务
+      const prev = list.slice(i + 1).find((x) => x.role === "assistant" && !x.superseded)?.videoMeta;
+      const opts: VideoOpts = prev
+        ? {
+            mode: prev.mode,
+            service: prev.provider === "zhipu" ? "zhipu" : prev.space ? `hf:${prev.space}` : "",
+            duration: prev.duration || 3,
+            aspect: prev.aspect || "16:9",
+            images: [prev.images?.[0] || null, prev.images?.[1] || null],
+          }
+        : { ...videoOpts, images: [...videoOpts.images] };
+      updateMessages((l) => prepare(l));
+      void runVideo(text, opts, conv);
+    } else {
+      if (!chatModel) return toast(copy.chat.noModel, "err");
+      enqueue({ id: uid(), kind: "chat", conv, label: text, user: edited, prepare, models: [chatModel, ...compare], replaces: branchId, system, temperature });
+    }
+  }
+
+  /** 恢复一个旧分支：它重新成为当前内容，现在这段则变成旧分支保留（可以再换回来） */
+  function restoreBranch(branchId: string) {
+    if (busyRef.current || queueRef.current.length) return toast("生成中不能切换分支，等当前完成、队列清空后再试");
+    const list = msgsRef.current;
+    const head = list.findIndex((m) => !m.superseded && m.replaces?.includes(branchId));
+    if (head < 0) return toast("这个分支在内层，先恢复外层分支再换它");
+    const nextBranch = uid();
+    let restoredHead = false;
+    const next = list.map((m, idx) => {
+      if (m.branch === branchId && m.superseded) {
+        const first = !restoredHead;
+        restoredHead = true;
+        // 恢复回来的起点记住「换回去」的分支，同时保留它原有的内层分叉指针
+        return {
+          ...m,
+          superseded: false,
+          branch: undefined,
+          replaces: first ? [nextBranch, ...(m.replaces || []).filter((x) => x !== nextBranch)] : m.replaces,
+        };
+      }
+      if (idx >= head && !m.superseded) return { ...m, superseded: true, branch: nextBranch };
+      return m;
+    });
+    updateMessages(() => next);
+    void save(next, convId, title);
+  }
+
+  function deleteBranch(branchId: string, count: number) {
+    if (busyRef.current || queueRef.current.length) return;
+    if (!confirm(`删除这个旧分支的 ${count} 条消息？删了就找不回来了。`)) return;
+    const next = msgsRef.current
+      .filter((m) => !(m.superseded && m.branch === branchId))
+      .map((m) => (m.replaces?.includes(branchId) ? { ...m, replaces: m.replaces.filter((x) => x !== branchId) } : m));
+    updateMessages(() => next);
+    void save(next, convId, title);
   }
 
   function editImage(url: string) {
@@ -638,7 +859,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
 
   async function healthCheck() {
     const list = channels.filter((c) => c.enabled);
-    const push = (text: string) => setMessages((l) => [...l, { id: uid(), role: "notice", text, createdAt: Date.now() }]);
+    const push = (text: string) => updateMessages((l) => [...l, { id: uid(), role: "notice", text, createdAt: Date.now() }]);
     if (!list.length) return push(fill(copy.chat.healthNone, { name }));
     push(copy.chat.healthStart);
     const results = await Promise.all(
@@ -709,12 +930,23 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
     </div>
   ) : null;
 
-  // 并排回答：相邻、同组的回答合成一行
-  const rows = useMemo(() => {
-    const out: (ChatMsg | ChatMsg[])[] = [];
+  // 并排回答：相邻、同组的回答合成一行；旧分支：相邻、同分支的折叠成一块
+  type Row = ChatMsg | ChatMsg[] | { branchId: string; msgs: ChatMsg[] };
+  const rows = useMemo<Row[]>(() => {
+    const out: Row[] = [];
+    // 同一旧分支可能被更早的内层旧分支隔开，按 branchId 合并成一块（放在它第一次出现的位置）
+    const branchRows = new Map<string, { branchId: string; msgs: ChatMsg[] }>();
     for (const m of messages) {
       const last = out[out.length - 1];
-      if (m.role === "assistant" && m.group) {
+      if (m.superseded && m.branch) {
+        const row = branchRows.get(m.branch);
+        if (row) row.msgs.push(m);
+        else {
+          const r = { branchId: m.branch, msgs: [m] };
+          branchRows.set(m.branch, r);
+          out.push(r);
+        }
+      } else if (m.role === "assistant" && m.group) {
         if (Array.isArray(last) && last[0].group === m.group) last.push(m);
         else out.push([m]);
       } else out.push(m);
@@ -723,11 +955,14 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
   }, [messages]);
 
   const lastAssistantIdx = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") return i;
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant" && !messages[i].superseded) return i;
     return -1;
   }, [messages]);
 
-  const firstErrorId = useMemo(() => (seen("first-error") ? null : messages.find((m) => m.error && !m.pending)?.id || null), [messages, seen]);
+  /** 空闲且队列为空时才能编辑 / 切换分支（生成中改历史会和正在跑的那轮打架） */
+  const idle = !streaming && !queue.length;
+
+  const firstErrorId = useMemo(() => (seen("first-error") ? null : messages.find((m) => m.error && !m.pending && !m.superseded)?.id || null), [messages, seen]);
 
   if (notFound)
     return (
@@ -770,7 +1005,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
               className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink disabled:opacity-40"
               title="导出对话"
               aria-label="导出对话"
-              disabled={streaming}
+              disabled={!idle}
               onClick={() => setExportOpen((v) => !v)}
             >
               <Download size={18} />
@@ -804,15 +1039,28 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
       </header>
 
       {/* 消息流 */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scrollRef}
         className="scroll-thin flex-1 overflow-y-auto"
         onScroll={(e) => {
           const el = e.currentTarget;
-          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          stickRef.current = nearBottom;
+          setShowJump(!nearBottom);
         }}
       >
         <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 md:px-6">
+          {!loaded && (
+            <div className="space-y-5 pt-2" aria-label="对话加载中" data-testid="chat-loading">
+              {[72, 46, 60].map((w, i) => (
+                <div key={i} className={`flex gap-3 ${i % 2 ? "flex-row-reverse" : ""}`}>
+                  <div className="shimmer h-[30px] w-[30px] shrink-0 rounded-lg" />
+                  <div className="shimmer h-16 rounded-2xl" style={{ width: `${w}%` }} />
+                </div>
+              ))}
+            </div>
+          )}
           {loaded && !messages.length && (
             <div className="pt-2 md:pt-6" data-testid="chat-empty">
               {ready && !hasModels ? (
@@ -887,6 +1135,53 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
           )}
 
           {rows.map((row) => {
+            if (!Array.isArray(row) && "branchId" in row) {
+              // 旧分支：默认折叠成一行，展开能看原文，恢复就换回当前内容，删除才真正丢掉
+              const open = !!branchOpen[row.branchId];
+              const canRestore = messages.some((m) => !m.superseded && m.replaces?.includes(row.branchId));
+              return (
+                <div key={row.branchId} className="rounded-2xl border border-dashed border-rule px-3 py-2" data-testid="old-branch">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <GitBranch size={13} className="shrink-0" />
+                    <span className="font-medium text-ink/70">旧分支 · {row.msgs.length} 条</span>
+                    <span className="hidden sm:inline">编辑重发 / 重新生成前的内容，不进入上下文</span>
+                    <span className="ml-auto flex items-center gap-1">
+                      <button
+                        className="btn-ghost btn-sm"
+                        aria-expanded={open}
+                        onClick={() => setBranchOpen((o) => ({ ...o, [row.branchId]: !open }))}
+                      >
+                        {open ? "收起" : "展开"} <ChevronDown size={12} className={open ? "rotate-180" : ""} />
+                      </button>
+                      <button
+                        className="btn-ghost btn-sm"
+                        disabled={!idle || !canRestore}
+                        title={!idle ? "生成中不能切换分支" : canRestore ? "把这段换回当前内容，现在这段变成旧分支保留" : "这个分支在内层，先恢复外层分支再换它"}
+                        onClick={() => restoreBranch(row.branchId)}
+                      >
+                        <RotateCcw size={12} /> 恢复
+                      </button>
+                      <button
+                        className="rounded-lg p-1.5 text-muted hover:bg-hover hover:text-bad disabled:opacity-40"
+                        disabled={!idle}
+                        title="删除这个旧分支"
+                        aria-label="删除这个旧分支"
+                        onClick={() => deleteBranch(row.branchId, row.msgs.length)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </span>
+                  </div>
+                  {open && (
+                    <div className="mt-3 flex flex-col gap-6 opacity-60">
+                      {row.msgs.map((m) => (
+                        <MessageItem key={m.id} m={m} isLast={false} streaming={false} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
             if (Array.isArray(row)) {
               const isLastGroup = row.some((m) => messages.indexOf(m) === lastAssistantIdx);
               return (
@@ -896,7 +1191,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                       <div key={m.id} className={`card min-w-0 p-3 transition ${m.alt ? "opacity-80" : "ring-2 ring-acc/50"}`}>
                         <div className="mb-2 flex items-center justify-end gap-2">
                           {m.alt ? (
-                            <button className="btn-ghost btn-sm" disabled={streaming || m.pending} onClick={() => choose(m.group!, m.id)}>
+                            <button className="btn-ghost btn-sm" disabled={!idle || m.pending} onClick={() => choose(m.group!, m.id)}>
                               选用这个
                             </button>
                           ) : (
@@ -909,33 +1204,43 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
                           m={m}
                           isLast={isLastGroup && !m.alt}
                           streaming={streaming}
-                          onRegenerate={!streaming ? regenerate : undefined}
+                          onRegenerate={idle ? regenerate : undefined}
                           firstErrorTip={m.id === firstErrorId}
                           onFirstErrorSeen={() => markTip("first-error")}
                         />
                       </div>
                     ))}
                   </div>
-                  {isLastGroup && !streaming && <p className="mt-1.5 px-1 text-[11px] text-muted">{copy.chat.compareHint}</p>}
+                  {isLastGroup && idle && <p className="mt-1.5 px-1 text-[11px] text-muted">{copy.chat.compareHint}</p>}
                 </div>
               );
             }
             const m = row;
             const i = messages.indexOf(m);
+            // 这条后面的第一条有效回答还在生成（视频任务）：先别编辑，免得和任务状态打架
+            const nextAssistant = m.role === "user" ? messages.slice(i + 1).find((x) => x.role === "assistant" && !x.superseded) : undefined;
+            const activeAfter = m.role === "user" ? messages.slice(i).filter((x) => !x.superseded).length : 0;
             return (
               <MessageItem
                 key={m.id}
                 m={m}
-                isLast={i === lastAssistantIdx && i >= messages.length - 2}
+                isLast={i === lastAssistantIdx}
                 streaming={streaming}
-                onRegenerate={!streaming ? regenerate : undefined}
+                onRegenerate={idle ? regenerate : undefined}
                 onEditImage={editImage}
                 onAnimateImage={animateImage}
-                onRegenImage={!streaming ? () => regenImage(m) : undefined}
+                onRegenImage={idle ? () => regenImage(m) : undefined}
                 onRegenVideo={() => regenVideo(m)}
+                onEdit={m.role === "user" && idle && !nextAssistant?.pending ? (text) => editMessage(m, text) : undefined}
+                editHint={activeAfter > 1 ? `这条和后面的 ${activeAfter - 1} 条会保留为旧分支，不进入上下文，可恢复。` : "原消息会保留为旧分支，可恢复。"}
                 firstErrorTip={m.id === firstErrorId}
                 onFirstErrorSeen={() => markTip("first-error")}
-                promptDone={m.role === "user" && (m.mode === "image" || m.mode === "video") && !!(messages[i + 1]?.images?.length || messages[i + 1]?.video)}
+                promptDone={
+                  m.role === "user" &&
+                  (m.mode === "image" || m.mode === "video") &&
+                  !messages[i + 1]?.superseded &&
+                  !!(messages[i + 1]?.images?.length || messages[i + 1]?.video)
+                }
               />
             );
           })}
@@ -951,6 +1256,22 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
             </Coach>
           )}
         </div>
+      </div>
+      {showJump && messages.length > 0 && (
+        <button
+          className="absolute bottom-3 right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-rule bg-card text-muted shadow-lg transition hover:text-ink md:right-8"
+          aria-label="回到底部"
+          title="回到底部"
+          onClick={() => {
+            const el = scrollRef.current;
+            if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+            stickRef.current = true;
+            setShowJump(false);
+          }}
+        >
+          <ArrowDown size={16} />
+        </button>
+      )}
       </div>
 
       {/* 输入区 */}
@@ -972,6 +1293,46 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
             </Coach>
           </div>
         )}
+        {queue.length > 0 && (
+          <div className="mb-2 rounded-2xl border border-rule bg-card px-3 py-2 shadow-sm" data-testid="send-queue" aria-live="polite">
+            <div className="flex items-center gap-1.5 text-xs text-muted">
+              <Clock3 size={13} className="shrink-0" />
+              <span className="font-medium text-ink/70">排队中 {queue.length} 条</span>
+              <span className="hidden sm:inline">当前生成完依次发送</span>
+              <button className="ml-auto shrink-0 font-medium text-muted hover:text-bad" onClick={() => updateQueue([])}>
+                清空队列
+              </button>
+            </div>
+            <ul className="mt-1.5 flex flex-col gap-1">
+              {queue.map((job, idx) => (
+                <li key={job.id} className="flex items-center gap-2 rounded-lg bg-soft px-2 py-1.5 text-[13px]">
+                  <span className="shrink-0 rounded bg-card px-1.5 py-px text-[11px] text-muted">
+                    {idx + 1} · {job.kind === "image" ? "生图" : "对话"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{job.label}</span>
+                  {!!job.user?.images?.length && <span className="shrink-0 text-[11px] text-muted">{job.user.images.length} 张图</span>}
+                  <button
+                    className="shrink-0 rounded-md p-1 text-muted hover:bg-hover hover:text-ink"
+                    title="取回输入框修改"
+                    aria-label="取回修改"
+                    onClick={() => pullBack(job)}
+                  >
+                    <PencilLine size={13} />
+                  </button>
+                  <button
+                    className="shrink-0 rounded-md p-1 text-muted hover:bg-hover hover:text-bad"
+                    title="取消这条"
+                    aria-label="取消排队"
+                    data-testid="queue-cancel"
+                    onClick={() => cancelQueued(job.id)}
+                  >
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="relative">
         <RinnePeek input={input} busy={streaming} />
         <Composer
@@ -991,6 +1352,7 @@ export function ChatView({ id: initialId, initial }: { id?: string; initial?: Pr
           temperature={temperature}
           setTemperature={setTemperature}
           streaming={streaming}
+          disabled={!loaded}
           onSend={() => send()}
           onStop={() => abortRef.current?.abort()}
           showNums={showIntro}

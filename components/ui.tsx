@@ -9,12 +9,13 @@ import { brandOf } from "@/lib/models";
 import { IdolAvatar } from "./Logo";
 import { useApp } from "./AppContext";
 
-export function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function Toggle({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label?: string }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
+      aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!on)}
       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-acc" : "bg-rule-strong"}`}
@@ -100,7 +101,8 @@ export function IdolSay({ children, className = "", size = 36 }: { children: Rea
 /** 空白页的棱音：显示立绘时用「静候」的半身像，关掉时退回头像 */
 function EmptyFigure() {
   const { show } = useRinne();
-  return show ? <RinneFigure mood="waiting" size="chat" standalone className="rn-empty-fig" /> : <IdolAvatar size={88} />;
+  // rn-chat-fig 给出 --H 高度；只写 rn-empty-fig 时容器是 0×0，人物被 overflow 裁没（图库/渠道/日志/画图空状态都中招）
+  return show ? <RinneFigure mood="waiting" size="chat" standalone className="rn-chat-fig rn-empty-fig" /> : <IdolAvatar size={88} />;
 }
 
 /** 空白页：棱音 + 一句话 */
@@ -151,7 +153,8 @@ export function Toaster() {
     const on = (t: ToastItem) => {
       // 最多同时叠 3 条，连续触发时旧的先让位，不遮住页首操作区
       setItems((x) => [...x, t].slice(-3));
-      setTimeout(() => setItems((x) => x.filter((i) => i.id !== t.id)), 3200);
+      // 长提示多留一会儿读完；点一下可以提前关掉
+      setTimeout(() => setItems((x) => x.filter((i) => i.id !== t.id)), Math.min(8000, 3200 + Math.max(0, t.text.length - 24) * 70));
     };
     listeners.add(on);
     return () => {
@@ -164,7 +167,8 @@ export function Toaster() {
         <div
           key={t.id}
           role="status"
-          className={`pointer-events-auto flex max-w-[calc(100vw-24px)] items-end gap-1 overflow-hidden rounded-xl border border-rule bg-card pr-4 text-sm shadow-lg ${t.fig && show ? "" : "pl-4"} ${
+          onClick={() => setItems((x) => x.filter((i) => i.id !== t.id))}
+          className={`pointer-events-auto flex cursor-pointer max-w-[calc(100vw-24px)] items-end gap-1 overflow-hidden rounded-xl border border-rule bg-card pr-4 text-sm shadow-lg ${t.fig && show ? "" : "pl-4"} ${
             t.kind === "err" ? "text-bad" : t.kind === "ok" ? "text-ok" : "text-ink"
           }`}
           data-testid="toast"
