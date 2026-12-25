@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  // 数据库驱动和图片压缩库按原样从 node_modules 加载，不经过打包
-  serverExternalPackages: ["mysql2", "sharp"],
+  // 图片压缩库按原样从 node_modules 加载，不经过打包（线上数据库用 pg；mysql2 只给 scripts/ 里的迁移脚本用，已挪到 devDependencies）
+  serverExternalPackages: ["sharp"],
   poweredByHeader: false,
   // R18 提示词库不放 public（要登录才能读），由 /api/prompt-lib 从这里读出；部署到 Vercel 时要把它打进函数包
   outputFileTracingIncludes: {

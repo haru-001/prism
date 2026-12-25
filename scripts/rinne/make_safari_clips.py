@@ -3,9 +3,12 @@
 给每段透明 WebM 生成 Safari 用的动图 WebP 回退版（同目录、同名、.webp 后缀）。
 
 Safari 对 VP9 透明通道支持不稳定，之前直接不播短视频、只显示静态立绘；
-动图 WebP 带透明通道且 Safari 14+ 能播。回退版高 300（宽封顶 240，Lapis 半身画布宽）、
-12fps、只播一遍（loop=1），
-前端播完换回静态图、重播时重新加载。体积约为 WebM 的 1.5 倍，但只有 Safari 会下载。
+动图 WebP 带透明通道且 Safari 14+ 能播。回退版高 456（宽封顶 364 = 高×0.8，与旧版
+300 高/240 宽同比例）、15fps、q65、preset picture、只播一遍（loop=1），
+前端播完换回静态图、重播时重新加载。只有 Safari 会下载。
+v3_6 从 300px/12fps/q60 提高清晰度：实测 480px/15fps/q65 全 70 段约 37.7MB，
+超过约 35MB 的总回退目标，故取 456px（约 480 的 95%）+ preset picture 守住上限，
+实际总积以脚本输出为准。
 
 同时把每段时长写进 lib/clip-durations.json，前端靠它知道动图播完的时机
 （<img> 没有 ended 事件）。
@@ -36,8 +39,8 @@ def convert(webm):
         return webp, False
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-c:v", "libvpx-vp9", "-i", webm,
-         "-vf", "fps=12,scale=w='trunc(min(240,iw*300/ih)/2)*2':h=-2", "-c:v", "libwebp_anim", "-lossless", "0",
-         "-q:v", "60", "-loop", "1", "-an", webp],
+         "-vf", "fps=15,scale=w='trunc(min(364,iw*456/ih)/2)*2':h=-2", "-c:v", "libwebp_anim", "-lossless", "0",
+         "-q:v", "65", "-preset", "1", "-loop", "1", "-an", webp],
         check=True)
     return webp, True
 

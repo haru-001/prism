@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import "highlight.js/styles/github-dark.css";
 import "./globals.css";
 import "@/components/rinne/rinne.css";
 import { cookies } from "next/headers";

@@ -24,6 +24,9 @@ hop≤0.046 人物高，约为 v3_4 的 2–3 倍）。每套有标志性动作�
 动作峰值时手/裙摆可以探出立绘框外一点（舞台是透明底，不裁切；半身档窗口内裁切）。
 改 PAD 比例必须同步改 components/rinne/RinneClip.tsx 的 CLIP_PAD_X / CLIP_PAD_TOP。
 
+v3_6：抬手掩膜下沿收到腰以上并拉宽过渡（见 render 第 6 步注释），修 guide 状态
+髋部衣物被剪切折叠出的黑块/黑洞；bridal 立绘画布收窄后按新 ar/bx 重生成七段。
+
 - 分辨率和 2x 立绘一致（人物高 860），高分屏上播放时不会比静态图糊
 - 缩放/旋转都在预乘 alpha 下做，发梢边缘不出白边
 - 每段自动把角度收到不会被画布（含边距）裁边的范围，k<1 会在输出里报出来
@@ -340,10 +343,15 @@ def render(src, mood, t, k, geo, extra=0, raw=False):
     # 5. 上半身绕腰侧倾
     x1, y1 = rot_inv(x0, y0, cx, wy, m["lean"] * k * f["ww"])
     # 6. 伸出去的那只手绕肩膀抬起：只动躯干外侧、肩以下腰以上的部分，边界是平滑过渡
+    #    下边界必须在腰以上宽幅收掉（v3_6 修 suit/trench guide 髋部黑块/D 形黑洞）：
+    #    旧掩膜下沿到腰下、过渡只有 0.05·FH，腰侧裙/风衣边缘被部分旋转角剪切折叠
+    #    （位移梯度 >1 时映射翻折，拉出尖角/透出透明洞）。现在下沿收到腰上 0.02·FH、
+    #    过渡拉宽到 0.14·FH，横向过渡也拉宽到 0.09·FH，剪切梯度降到折叠阈值以下；
+    #    伸出的手在肩高附近仍是全权重，髋部衣物完全不受抬手形变影响。
     if m["arm"] and geo["arm_w"] > 0:
         sx, sy_ = geo["shoulder"]
         out = (sx - x1) * geo["side"]  # 往手伸出方向为正
-        wa = smooth(out / (0.05 * FH)) * smooth((y1 - (ny - 0.01 * FH)) / (0.04 * FH)) * smooth((wy + 0.02 * FH - y1) / (0.05 * FH))
+        wa = smooth(out / (0.09 * FH)) * smooth((y1 - (ny - 0.01 * FH)) / (0.04 * FH)) * smooth((wy - 0.02 * FH - y1) / (0.14 * FH))
         x1, y1 = rot_inv(x1, y1, sx, sy_, -m["arm"] * k * geo["arm_w"] * wa)
     # 7. 歪头 + 点头
     x2, y2 = rot_inv(x1, y1, cx, ny, m["tilt"] * k * f["wn"])

@@ -43,18 +43,18 @@ export function isMotion(v: unknown): v is RinneMotion {
   return v === "system" || v === "on" || v === "off";
 }
 
-/** 每套服装每个状态的动作说明，做图片 alt */
+/** 每套服装每个状态的动作说明，做图片 alt（按现在这批立绘的实际动作写；重画立绘后记得同步） */
 const ALT: Record<OutfitId, Record<Mood, string>> = {
-  suit: { welcome: "挥手打招呼", guide: "掌心向上示意", thinking: "看着平板思考", success: "比 OK", error: "举着手机示意", imaging: "拿着相机", waiting: "抱着平板看手表" },
-  gown: { welcome: "回眸举杯致意", guide: "掌心向上引向一侧", thinking: "手指轻点下巴", success: "轻轻鼓掌", error: "拿着手机略带歉意", imaging: "拿着卡片相机", waiting: "看腕表静候" },
-  summer: { welcome: "双手挥舞", guide: "蹦一步回头指路", thinking: "咬着吸管看手机", success: "敬礼比胜利", error: "双手合十道歉", imaging: "举着拍立得", waiting: "坐在保温箱上扇扇子" },
-  home: { welcome: "抱着靠垫挥手", guide: "拿着平板指路", thinking: "窝在懒人沙发看电脑", success: "坐在高脚凳上伸懒腰", error: "披着毯子举手机", imaging: "坐着用平板画画", waiting: "端着茶杯打哈欠" },
-  trench: { welcome: "一手插兜一手挥", guide: "回头指路", thinking: "边走边看手机", success: "竖大拇指", error: "把手机递出来给你看", imaging: "拿着胶片相机", waiting: "撑着黑伞等人" },
-  qipao: { welcome: "抱拳行礼", guide: "红团扇指引", thinking: "托腮执笔", success: "执折扇浅笑", error: "掩口举手机", imaging: "在折扇上作画", waiting: "捧着茶盏静候" },
-  bridal: { welcome: "捧花微笑挥手", guide: "回眸示意", thinking: "低头看誓词卡", success: "抛捧花", error: "举着手机略带歉意", imaging: "举着相框", waiting: "整理头纱" },
-  sport: { welcome: "边跑边挥手", guide: "伸手指方向", thinking: "拉伸时看运动手表", success: "跳起来握拳", error: "搭着毛巾举手机", imaging: "举着运动相机", waiting: "坐在跳箱上喝水" },
-  winter: { welcome: "端着咖啡挥手", guide: "比着手势指路", thinking: "看手机思考", success: "跳起来比耶", error: "举着手机示意", imaging: "举着拍立得", waiting: "坐在长椅上捧着咖啡" },
-  lapis: { welcome: "挥手打招呼", guide: "伸手引导", thinking: "托腮思考", success: "开心庆祝", error: "低头致歉", imaging: "专注作画", waiting: "安静站立" },
+  suit: { welcome: "挥手打招呼", guide: "掌心向上示意", thinking: "托腮思考", success: "举拳欢呼", error: "双手合十致歉", imaging: "举手比划构思", waiting: "双手交握静候" },
+  gown: { welcome: "张开双手致意", guide: "掌心向上引向一侧", thinking: "手指轻点下巴", success: "举拳欢呼", error: "双手合十致歉", imaging: "手执画笔", waiting: "静静站立" },
+  summer: { welcome: "挥手打招呼", guide: "掌心向上指路", thinking: "托腮思考", success: "双手高举欢呼", error: "双手合十道歉", imaging: "拿着平板写写画画", waiting: "双手交握静候" },
+  home: { welcome: "挥手打招呼", guide: "伸手指路", thinking: "托腮思考", success: "双手高举伸懒腰", error: "低头致歉", imaging: "拿着平板", waiting: "静静站立" },
+  trench: { welcome: "一手插兜站着", guide: "伸手指路", thinking: "托腮思考", success: "跳起来比耶", error: "双手合十致歉", imaging: "拿着平板写写画画", waiting: "静静站立" },
+  qipao: { welcome: "挥手打招呼", guide: "掌心向上示意", thinking: "托腮执扇", success: "双手高举欢呼", error: "双手合十致歉", imaging: "执笔作画", waiting: "执扇静候" },
+  bridal: { welcome: "捧花挥手", guide: "捧花伸手示意", thinking: "捧花托腮", success: "抛捧花", error: "双手合十致歉", imaging: "拿着平板写写画画", waiting: "捧花静候" },
+  sport: { welcome: "挥手打招呼", guide: "掌心向上示意", thinking: "托腮思考", success: "双手高举欢呼", error: "双手合十道歉", imaging: "拿着平板写写画画", waiting: "双手交握静候" },
+  winter: { welcome: "挥手打招呼", guide: "掌心向上示意", thinking: "托腮思考", success: "举拳欢呼", error: "双手合十致歉", imaging: "举手比划构思", waiting: "双手交握静候" },
+  lapis: { welcome: "挥手打招呼", guide: "伸手引导", thinking: "托腮思考", success: "双手高举庆祝", error: "双手合十致歉", imaging: "拿着平板作画", waiting: "安静站立" },
 };
 export function moodAlt(o: OutfitId, m: Mood) {
   return (o === "lapis" ? "Lapis " : "棱音") + ALT[o][m];
@@ -227,13 +227,14 @@ export function thumbSrc(o: OutfitId) {
  * 只有一档 360px 高的图（显示 180px 的 2 倍），AVIF + WebP。
  */
 export type PageId = "gallery" | "channels" | "usage" | "tokens" | "logs" | "settings";
-const PAGE_ALT: Record<PageId, string> = {
-  gallery: "举着一叠照片",
-  channels: "正在接上网线",
-  usage: "拿着平板讲解图表",
-  tokens: "举着一把钥匙",
-  logs: "拿着写字板核对",
-  settings: "举着小扳手",
+/** 页首像是从对应状态的立绘裁出来的（看 rinne-assets.json 里 hx/hy 和哪个状态一致），alt 跟着那个状态走 */
+const PAGE_MOOD: Record<PageId, Mood> = {
+  gallery: "imaging",
+  channels: "guide",
+  usage: "thinking",
+  tokens: "success",
+  logs: "waiting",
+  settings: "welcome",
 };
 export function pageMeta(o: OutfitId, p: PageId): PageEntry | null {
   return A.outfits[o]?.pages?.[p] ?? A.outfits[DEFAULT_OUTFIT]?.pages?.[p] ?? null;
@@ -250,7 +251,7 @@ export function pageSrc(o: OutfitId, p: PageId) {
     avif: `/img/rinne/${oo}/page-${p}.${e.a}.avif`,
     width: Math.round(H * e.ar * fix.ps),
     height: Math.round(H * fix.ps),
-    alt: oo === "lapis" ? "Lapis" : "棱音" + PAGE_ALT[p],
+    alt: moodAlt(oo, PAGE_MOOD[p]),
     meta: e,
     /** 显示缩放和横向裁切范围，RinnePageHead 用来算容器宽度和图片偏移 */
     ps: fix.ps,

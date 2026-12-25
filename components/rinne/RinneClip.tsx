@@ -20,7 +20,7 @@ import durations from "@/lib/clip-durations.json";
  * - 进入视口才加载和播放（对话里有很多思考 / 出错气泡时不会一起下载），离开视口暂停
  * - replay：播完隔多少毫秒再播一次（默认约 1.4 秒，人物基本一直在动）
  * - Safari 的 VP9 透明支持不稳定，改播同名动图 WebP 回退版（scripts/rinne/make_safari_clips.py 生成，
- *   高 300、12fps、只播一遍）；播完时机靠 lib/clip-durations.json 里的时长算
+ *   高 456、15fps、q65、只播一遍）；播完时机靠 lib/clip-durations.json 里的时长算
  * - 不播的情况：关掉动效 / 系统减少动态效果、省流量模式、加载出错，这时只剩静态图
  */
 export type ClipId = "idle-blink" | "login-wave" | "image-done" | "guide-point" | "think-loop" | "error-sorry" | "imaging-work";
@@ -38,7 +38,7 @@ export const MOOD_CLIP: Partial<Record<Mood, ClipId>> = Object.fromEntries(Objec
 
 /** public/img/rinne/clips/<outfit>/<clip>.webm 实际存在的文件。补拍一段就在这里加一项，并重跑 scripts/rinne/make_safari_clips.py 出回退版 */
 /** 视频文件名不带哈希、又被 immutable 缓存一年：换了视频内容必须改这个版本号，否则老用户一直播旧视频 */
-const CLIP_VERSION = "v35";
+const CLIP_VERSION = "v36";
 /** 视频画布透明边距（占立绘画布高）：左右各一份、顶部一份，与 make_motion_clip.py 的 PAD_X_FRAC / PAD_TOP_FRAC 同步 */
 const CLIP_PAD_X = 0.06;
 const CLIP_PAD_TOP = 0.045;
@@ -60,6 +60,25 @@ export function hasClip(outfit: OutfitId, clip: ClipId) {
 }
 
 type ClipMode = "webm" | "webp" | null;
+
+/**
+ * Safari 回退的动图 WebP：整段只下载一次，存成 Blob；每次重播用 Blob 新建一个 object URL，
+ * 动图就会从第一帧重新播。以前靠给地址加 &r=N 重播，查询参数不同就是不同的缓存键，
+ * 每播一次都会重新下载 150–450KB。
+ */
+const clipBlobs = new Map<string, Promise<Blob>>();
+function clipBlob(src: string): Promise<Blob> {
+  let p = clipBlobs.get(src);
+  if (!p) {
+    p = fetch(src).then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.blob();
+    });
+    p.catch(() => clipBlobs.delete(src));
+    clipBlobs.set(src, p);
+  }
+  return p;
+}
 let support: ClipMode | undefined;
 function clipMode(): ClipMode {
   if (support !== undefined) return support;
@@ -166,14 +185,20 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
       if (t) clearTimeout(t);
     };
   }, [mode, replay, clip, outfit]);
-  // Safari 回退：动图 WebP 只播一遍，靠时长算播完；重播时换个查询参数重新加载（走缓存，不重新下载）
+  // Safari 回退：动图 WebP 只播一遍，靠时长算播完；重播时用缓存的 Blob 新建 object URL（不重新下载）
   useEffect(() => {
     const img = imgRef.current;
     if (mode !== "webp" || !img) return;
     const fig = img.closest(".rn-fig");
     const seconds = (durations as Record<string, number>)[`${outfit}/${clip}`] ?? 3;
-    let run = 0;
     let visible = false;
+    let alive = true;
+    let objUrl: string | undefined;
+    const src = `/img/rinne/clips/${outfit}/${clip}.webp?v=${CLIP_VERSION}`;
+    const revoke = () => {
+      if (objUrl) URL.revokeObjectURL(objUrl);
+      objUrl = undefined;
+    };
     let timer: ReturnType<typeof setTimeout> | undefined;
     let gapTimer: ReturnType<typeof setTimeout> | undefined;
     const off = () => {
@@ -188,10 +213,10 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
       timer = gapTimer = undefined;
       off();
       img.removeAttribute("src");
+      revoke();
     };
     const start = () => {
       if (!visible || document.hidden) return;
-      run += 1;
       img.onload = () => {
         fig?.classList.add("rn-clip-on");
         timer = setTimeout(() => {
@@ -202,7 +227,15 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
         }, seconds * 1000);
       };
       img.onerror = () => setMode(null);
-      img.src = `/img/rinne/clips/${outfit}/${clip}.webp?v=${CLIP_VERSION}${run > 1 ? `&r=${run}` : ""}`;
+      clipBlob(src).then(
+        (b) => {
+          if (!alive || !visible || document.hidden) return;
+          revoke();
+          objUrl = URL.createObjectURL(b);
+          img.src = objUrl;
+        },
+        () => alive && setMode(null),
+      );
     };
     const io =
       typeof IntersectionObserver !== "undefined"
@@ -224,6 +257,7 @@ export function RinneClip({ clip, outfit, bust, replay = 0 }: { clip: ClipId; ou
       start();
     }
     return () => {
+      alive = false;
       io?.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       stop();

@@ -4,6 +4,7 @@ import { isValidElement, memo, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
+import "highlight.js/styles/github-dark.css";
 import { Copy } from "lucide-react";
 import { copyText } from "./ui";
 import { imgSrc } from "@/lib/client/thumb";
