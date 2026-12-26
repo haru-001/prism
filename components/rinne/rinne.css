@@ -291,9 +291,8 @@
   .rn-ph { --H: 136px; --gap: 12px; }
 }
 
-/* ===== 待机小动作：整页场景和页首像轻轻浮动（2px，5 秒一个来回），关掉动效时不动 ===== */
+/* ===== 待机小动作：页首像轻轻浮动（整页场景的动作见「棱音动作」）（2px，5 秒一个来回），关掉动效时不动 ===== */
 @media (prefers-reduced-motion: no-preference) {
-  .rn-scn:not(.rn-still) .rn-stg > .rn-fig,
   .rn-ph:not(.rn-still) .rn-ph-crop > picture {
     animation: rn-float 5s ease-in-out infinite;
   }
@@ -326,9 +325,69 @@
 .rn-side-card .rn-side-info { flex: 1; min-width: 0; padding-bottom: 10px; font-size: 12px; line-height: 1.55; }
 .rn-side-card .rn-side-fig { flex: none; }
 
-/* 短视频与静态立绘二选一：平时只显示静态图；视频真正开始播放时隐藏静态图，播完立刻换回（避免两层透明图叠出残影） */
-.rn-fig .rn-clip { opacity: 0; transition: none; }
-.rn-fig.rn-clip-on .rn-clip { opacity: 1; }
-.rn-fig.rn-clip-on .rn-pic .rn-layer { opacity: 0 !important; transition: none !important; }
-.rn-fig.rn-clip-swap .rn-pic .rn-layer, .rn-fig.rn-clip-swap .rn-clip { transition: none !important; }
-
+/* ===== 棱音动作：整张立绘做刚体动作（不形变），按状态选；以脚底中点为支点 =====
+   幅度用百分比（相对人物高度），各尺寸档观感一致；半身档幅度再减三成 */
+.rn-mv {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  transform-origin: 50% 100%;
+  will-change: translate, rotate, scale;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  --a: 1;
+}
+.rn-bust .rn-mv { --a: 0.7; }
+@media (prefers-reduced-motion: no-preference) {
+  .rn-mv[data-mv="waiting"]  { animation-name: rn-mv-breath; animation-duration: 5.2s; }
+  .rn-mv[data-mv="welcome"]  { animation-name: rn-mv-sway;   animation-duration: 3.6s; }
+  .rn-mv[data-mv="success"]  { animation-name: rn-mv-hop;    animation-duration: 3s; }
+  .rn-mv[data-mv="guide"]    { animation-name: rn-mv-lean;   animation-duration: 4.2s; }
+  .rn-mv[data-mv="thinking"] { animation-name: rn-mv-ponder; animation-duration: 6s; }
+  .rn-mv[data-mv="error"]    { animation-name: rn-mv-sink;   animation-duration: 4.8s; }
+  .rn-mv[data-mv="imaging"]  { animation-name: rn-mv-busy;   animation-duration: 2.6s; }
+}
+.rn-still .rn-mv { animation: none; }
+/* 呼吸：极轻的整体放大 + 上提 */
+@keyframes rn-mv-breath {
+  0%, 100% { scale: 1; translate: 0 0; }
+  50% { scale: calc(1 + 0.006 * var(--a)); translate: 0 calc(-0.25% * var(--a)); }
+}
+/* 欢迎：以脚为支点左右轻摆 */
+@keyframes rn-mv-sway {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  25% { rotate: calc(0.7deg * var(--a)); translate: 0 calc(-0.3% * var(--a)); }
+  50% { rotate: 0deg; translate: 0 0; }
+  75% { rotate: calc(-0.7deg * var(--a)); translate: 0 calc(-0.3% * var(--a)); }
+}
+/* 成功：两下小跳，然后呼吸 */
+@keyframes rn-mv-hop {
+  0%, 100% { translate: 0 0; scale: 1; }
+  10% { translate: 0 calc(-1.6% * var(--a)); }
+  20% { translate: 0 0; scale: 1 calc(1 - 0.006 * var(--a)); }
+  28% { translate: 0 calc(-0.9% * var(--a)); scale: 1; }
+  36% { translate: 0 0; }
+  68% { translate: 0 calc(-0.25% * var(--a)); scale: calc(1 + 0.004 * var(--a)); }
+}
+/* 指路：轻轻前探再回来 */
+@keyframes rn-mv-lean {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  35%, 55% { rotate: calc(0.5deg * var(--a)); translate: 0 calc(-0.35% * var(--a)); }
+}
+/* 思考：慢慢偏一侧、停一下、回来 */
+@keyframes rn-mv-ponder {
+  0%, 100% { rotate: 0deg; scale: 1; }
+  30%, 45% { rotate: calc(-0.55deg * var(--a)); scale: calc(1 + 0.003 * var(--a)); }
+  70% { rotate: calc(0.25deg * var(--a)); }
+}
+/* 出错：微微下沉、低头感，再站直 */
+@keyframes rn-mv-sink {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  30%, 55% { translate: 0 calc(0.4% * var(--a)); rotate: calc(-0.35deg * var(--a)); }
+}
+/* 生图：轻快的上下律动 */
+@keyframes rn-mv-busy {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 calc(-0.6% * var(--a)); }
+}

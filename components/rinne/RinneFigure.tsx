@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bustMeta, displayScale, figureSrc, GUIDE_FLIP, isBust, moodAlt, moodMeta, type Mood, type OutfitId, type StageSize } from "@/lib/rinne";
 import { preloadFigure } from "@/lib/client/rinne-load";
 import { useRinne } from "./RinneProvider";
-import { CLIP_MOOD, MOOD_CLIP, RinneClip, type ClipId } from "./RinneClip";
+import { MOOD_CLIP, type ClipId } from "./RinneClip";
 
 const FADE_MS = 240;
 
@@ -36,8 +36,6 @@ export function RinneFigure({
   mobileH,
   className = "",
   standalone = false,
-  clip,
-  replay,
   flipGuide = false,
 }: {
   mood: Mood;
@@ -49,8 +47,9 @@ export function RinneFigure({
   className?: string;
   /** 不在 RinneScene 里单独用（toast、提醒条）时为 true，自带尺寸档的高度 */
   standalone?: boolean;
-  /** 这个状态有短视频时叠在静态图上播（见 RinneClip）；bar / xs 小档不挂视频，只显示静态图 */
+  /** 想要的动作（见 RinneClip）；默认按状态配。整张立绘做刚体动作，不变形；bar / xs 小档不动 */
   clip?: ClipId;
+  /** 旧参数（视频重播间隔），已不用，保留只为调用处不用改 */
   replay?: number;
   /** 气泡在左的场景：guide 姿势镜像成指向气泡（只镜像本来指向右边的服装，见 GUIDE_FLIP） */
   flipGuide?: boolean;
@@ -60,6 +59,11 @@ export function RinneFigure({
   const [layers, setLayers] = useState<Layer[]>(() => [{ key: 0, outfit, mood, phase: "shown" }]);
   const seq = useRef(0);
   const started = useRef(new Set<number>());
+  const mvRef = useRef<HTMLSpanElement>(null);
+  // 每个实例随机错开动作相位：页面上几个棱音不会整齐划一地同时动（挂载后才设，避免服务端/客户端渲染不一致）
+  useEffect(() => {
+    if (mvRef.current) mvRef.current.style.animationDelay = `${-(Math.random() * 6).toFixed(2)}s`;
+  }, []);
   const animateRef = useRef(r.animate);
   animateRef.current = r.animate;
 
@@ -123,6 +127,8 @@ export function RinneFigure({
   const bust = isBust(size);
   // 正在淡入的那层之下的旧图同时淡出（立绘是透明图，旧图不淡出会从新图的空白处透出来，形成重影）
   const inAt = layers.findIndex((l) => l.phase === "in");
+  // 动作按当前显示的状态选（与 clip 参数对应的状态一致）；关掉动效或 bar / xs 小档不动
+  const motionMood = r.animate && size !== "bar" && size !== "xs" && MOOD_CLIP[shownTop.mood] ? shownTop.mood : null;
 
   return (
     <span
@@ -132,6 +138,7 @@ export function RinneFigure({
       data-pending={top.phase === "enter" ? `${top.outfit}/${top.mood}` : undefined}
       style={{ "--ar": meta.ar, "--rn-fade": r.animate ? `${FADE_MS}ms` : "0ms", ...(bust ? { "--k": bustMeta(top.outfit, top.mood).k, "--bw": bustMeta(top.outfit, top.mood).bw } : {}) } as React.CSSProperties}
     >
+      <span ref={mvRef} className="rn-mv" data-mv={motionMood ?? undefined}>
       {layers.map((l, i) => {
         const s = figureSrc(l.outfit, l.mood, size, mobileH);
         const first = i === 0 && l.key === 0;
@@ -165,16 +172,7 @@ export function RinneFigure({
           </picture>
         );
       })}
-      {/* 没指定 clip 时按状态自动配短视频，人物默认就是动着的；播完停一小会儿再播，不长时间静止。
-          bar / xs 是侧栏小卡、提醒条、toast、探头这类小档：只显示静态图，不下载也不播视频 */}
-      {(() => {
-        if (size === "bar" || size === "xs") return null;
-        const clipId = clip ?? MOOD_CLIP[mood];
-        const flip = flipGuide && top.mood === "guide" && GUIDE_FLIP.has(top.outfit);
-        return clipId && r.animate && shownTop === top && top.phase === "shown" && top.mood === CLIP_MOOD[clipId] ? (
-          <RinneClip clip={clipId} outfit={top.outfit} bust={bust} replay={replay ?? 1400} flip={flip} />
-        ) : null;
-      })()}
+      </span>
     </span>
   );
 }
